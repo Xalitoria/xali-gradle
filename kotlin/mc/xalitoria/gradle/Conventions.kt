@@ -78,6 +78,12 @@ class Conventions : Plugin<Project> {
             mavenHelpChat()
             mavenDmulloy2()
             mavenXalitoria()
+            // A Xali library one version ahead of what maven.xali.host has (not published yet) is found here, once it was put in the local
+            // repository with publishToMavenLocal, so the plugins that use it can be built and tested before it is released. Last, so
+            // that what is published is always preferred; a module built on its own already looks there first (above).
+            if (project.rootProject.isWorkspace()) {
+                mavenLocal { it.name = "xali-local-fallback"; it.content { content -> XALI_GROUPS.forEach(content::includeGroupAndSubgroups) } }
+            }
         }
 
         if (!project.pluginManager.hasPlugin("org.jetbrains.kotlin.multiplatform")) kotlin(project)

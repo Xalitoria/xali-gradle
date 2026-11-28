@@ -111,7 +111,10 @@ dmulloy2 ProtocolLib, CodeMC four groups (NBT-API, SkinsRestorer, PacketEvents, 
 serve snapshots.
 
 The local Maven repository is on one machine only, so it serves just `com.discordsrv`, which no public repository has (see the
-catalog), and, for a module built on its own, the Xali groups. A library from a repository that is not in the list is added in
+catalog), and, for a module built on its own, the Xali groups. In the workspace the Xali groups are looked up there last (the
+repository `xali-local-fallback`), after `maven.xali.host`: a library that is a version ahead of what is published, put in the
+local repository with `publishToMavenLocal`, can be used by the plugins before its release, and what is published is always
+preferred. A library from a repository that is not in the list is added in
 the module's build script with a filter of its own:
 
 ```kotlin
