@@ -33,6 +33,7 @@ kotlinx-serialization = { module = "org.jetbrains.kotlinx:kotlinx-serialization-
 kotlinx-serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "serialization" }
 # Estimates how guessable a password is (dictionaries, keyboard patterns, dates, leet); the staff tools use it to refuse an easy one.
 zxcvbn = { module = "com.nulab-inc:zxcvbn", version = "1.9.0" }
+zxing = { module = "com.google.zxing:core", version = "3.5.3" }
 kotlinx-serialization-cbor = { module = "org.jetbrains.kotlinx:kotlinx-serialization-cbor", version.ref = "serialization" }
 # What util 0.5.0 was published with: it was the newest build when its dependencies were `+`.
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version = "0.8.0-0.6.x-compat" }
@@ -65,10 +66,14 @@ protocollib = { module = "net.dmulloy2:ProtocolLib", version = "5.5.0-SNAPSHOT" 
 # Hologram plugins and the packet libraries XaliCrates draws holograms with; all are on the server, never shaded.
 decentholograms = { module = "com.github.decentsoftware-eu:decentholograms", version = "2.10.2" }
 cmi-api = { module = "com.github.Zrips:CMI-API", version = "9.8.6.4" }
+essentialsx = { module = "net.essentialsx:EssentialsX", version = "2.21.2" }
+essentialsx-providers = { module = "net.essentialsx:BaseProviders", version = "2.21.2" }
 holographicdisplays-api = { module = "me.filoghost.holographicdisplays:holographicdisplays-api", version = "3.0.5" }
 packetevents = { module = "com.github.retrooper:packetevents-spigot", version = "2.14.0" }
 plan = { module = "com.github.plan-player-analytics:Plan", version = "5.9.3786" }
 placeholderapi = { module = "me.clip:placeholderapi", version = "2.12.3" }
+# What SuperiorSkyblock and its addons compile against; the plugin itself is on the server.
+superiorskyblock-api = { module = "com.bgsoftware:SuperiorSkyblockAPI", version = "2026.3" }
 vanish-api = { module = "com.github.LeonMangler:SuperVanish", version = "6.2.18-3" }
 premiumvanish-api = { module = "com.github.LeonMangler:PremiumVanishAPI", version = "2.9.18-2" }
 vault = { module = "com.github.MilkBowl:VaultAPI", version = "1.7.1" }
@@ -80,7 +85,7 @@ headdatabase = { module = "com.arcaniax:HeadDatabase-API", version = "1.3.2" }
 
 # The Xali libraries, as other modules depend on them. The workspace swaps in the projects (see build.gradle.kts).
 xalicraft-color = { module = "com.xalitoria:color", version = "0.2.0" }
-xalicraft-util = { module = "com.xalitoria:util", version = "0.6.0" }
+xalicraft-util = { module = "com.xalitoria:util", version = "0.7.0" }
 xali-chat-api = { module = "net.xalitoria.chat:api", version = "1.2.0" }
 xali-menu-api = { module = "net.xalitoria.menu:api", version = "0.7.0" }
 xali-playtime-api = { module = "net.xalitoria.playtime:api", version = "0.1.0" }

@@ -105,6 +105,20 @@ fun RepositoryHandler.mavenPaperMC() {
     maven("https://repo.papermc.io/repository/maven-public") { name = "papermc-public" }
 }
 
+/** BG-Software's API repository: SuperiorSkyblock's API (`com.bgsoftware:SuperiorSkyblockAPI`), which its own plugin and its addons compile against. */
+fun RepositoryHandler.mavenBgSoftware() =
+    maven("https://repo.bg-software.com/repository/api/") {
+        name = "BG-Software-api"
+        declare(Serves(listOf("com.bgsoftware")))
+    }
+
+/** EssentialsX releases (`net.essentialsx:EssentialsX`). */
+fun RepositoryHandler.mavenEssentialsX() =
+    maven("https://repo.essentialsx.net/releases") {
+        name = "EssentialsX-releases"
+        declare(Serves(listOf("net.essentialsx"), snapshots = false))
+    }
+
 /** JitPack builds GitHub repositories as `com.github.<owner>`; NuVotifier's builds all fail there, see [githubNuVotifier]. */
 fun RepositoryHandler.mavenJitpack() =
     maven("https://jitpack.io") {
