@@ -204,7 +204,13 @@ class Conventions : Plugin<Project> {
         val holdsOthers = project.childProjects.isNotEmpty()
         val platform = project.name in PLATFORMS
         val libs = if (workspace) project.rootProject.layout.buildDirectory.dir("libs/${module.name}") else module.layout.buildDirectory.dir("libs")
-        val latestDir = if (workspace) project.rootProject.layout.buildDirectory.dir("libs/.latest").get().asFile else null
+        // The newest jar of every part is also kept in the workspace's build/dist, loose and in the folder of its part (see [Dist]).
+        val distDir = if (workspace) project.rootProject.layout.buildDirectory.dir("dist").get().asFile else null
+        val distPart = when {
+            platform -> project.name
+            project.name in Dist.PARTS -> project.name
+            else -> null
+        }
         val part = if (project == module || platform) module.name else "${module.name}-${project.name}"
 
         project.tasks.withType(Jar::class.java).configureEach { jar ->
@@ -218,20 +224,13 @@ class Conventions : Plugin<Project> {
                 else -> jar.name.removeSuffix("Jar").replace(Regex("([a-z])([A-Z])"), "$1-$2").lowercase()
             }
             jar.archiveClassifier.set(classifier)
-            if (latestDir != null && classifier !in setOf("sources", "javadoc", "all-metadata")) {
+            if (distDir != null && classifier !in setOf("sources", "javadoc", "all-metadata")) {
                 val prefix = "$PREFIX-$part-"
                 val suffix = if (classifier.isEmpty()) ".jar" else "-$classifier.jar"
                 val versionPattern = Regex("^" + Regex.escape(prefix) + """\d+\.\d+[^-]*""" + Regex.escape(suffix) + "$")
                 jar.doLast {
                     val built = jar.archiveFile.get().asFile
-                    if (!built.isFile) return@doLast
-                    latestDir.mkdirs()
-                    latestDir.listFiles()?.forEach { existing ->
-                        if (existing.name != built.name && versionPattern.matches(existing.name)) {
-                            existing.delete()
-                        }
-                    }
-                    built.copyTo(latestDir.resolve(built.name), overwrite = true)
+                    if (built.isFile) Dist.keep(distDir, distPart, built, versionPattern)
                 }
             }
         }

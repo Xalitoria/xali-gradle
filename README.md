@@ -97,7 +97,7 @@ It sets up:
 
 A Kotlin Multiplatform project keeps its own targets and source sets: apply the multiplatform plugin before the conventions.
 With `xali.workspace=true` in the root's `gradle.properties` the modules are the top-level projects of one build and their
-jars go to the root's `build/libs/<module>/`. Without it, the root project is the module and the jars go to its own `build/libs`.
+jars go to the root's `build/libs/<module>/`, and the newest of each is also copied to the root's `build/dist`: loose, and in the folder of its part (`paper`, `velocity`, `api` or `common`), replacing the older version of itself (`Dist`). Without it, the root project is the module and the jars go to its own `build/libs`.
 
 Build scripts that refer to another part of the same module use `sibling("common")` (from `mc.xalitoria.gradle`), which is
 `:chat:common` in the workspace and `:common` in the chat repository on its own, instead of an absolute project path.
