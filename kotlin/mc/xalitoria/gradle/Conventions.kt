@@ -202,7 +202,9 @@ class Conventions : Plugin<Project> {
         val workspace = project.rootProject.isWorkspace()
         val module = if (!workspace) project.rootProject else if (project.parent == project.rootProject) project else project.parent!!
         val holdsOthers = project.childProjects.isNotEmpty()
-        val platform = project.name in PLATFORMS
+        // Published libraries named `paper` or `velocity` (e.g. `:util:paper`, `:util:velocity`) are ordinary Maven
+        // artifacts and must not get a jar classifier; only Minecraft plugin subprojects do.
+        val platform = project.name in PLATFORMS && !project.pluginManager.hasPlugin("maven-publish")
         val libs = if (workspace) project.rootProject.layout.buildDirectory.dir("libs/${module.name}") else module.layout.buildDirectory.dir("libs")
         // The newest jar of every part is also kept in the workspace's build/dist, loose and in the folder of its part (see [Dist]).
         val distDir = if (workspace) project.rootProject.layout.buildDirectory.dir("dist").get().asFile else null
