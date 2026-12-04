@@ -21,7 +21,7 @@ kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version = "2.3.13" }
-minecraft = { id = "mc.xalitoria.minecraft", version = "0.4.0"}
+minecraft = { id = "mc.xalitoria.minecraft", version = "0.4.2"}
 
 [libraries]
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
@@ -85,17 +85,17 @@ skinsrestorer = { module = "net.skinsrestorer:skinsrestorer-api", version = "15.
 headdatabase = { module = "com.arcaniax:HeadDatabase-API", version = "1.3.2" }
 
 # The Xali libraries, as other modules depend on them. The workspace swaps in the projects (see build.gradle.kts).
-xalicraft-color = { module = "com.xalitoria:color", version = "0.3.0" }
-xalicraft-util-common = { module = "com.xalitoria.util:common", version = "0.11.0" }
-xalicraft-util-paper = { module = "com.xalitoria.util:paper", version = "0.11.0" }
-xalicraft-util-velocity = { module = "com.xalitoria.util:velocity", version = "0.11.0" }
-xalicraft-link = { module = "com.xalitoria:link", version = "0.1.0" }
-xalicraft-database = { module = "com.xalitoria:database", version = "0.2.1" }
-xalicraft-redis = { module = "com.xalitoria:redis", version = "0.1.0" }
+xalicraft-color = { module = "com.xalitoria:color", version = "0.3.1" }
+xalicraft-util-common = { module = "com.xalitoria.util:common", version = "0.11.1" }
+xalicraft-util-paper = { module = "com.xalitoria.util:paper", version = "0.11.1" }
+xalicraft-util-velocity = { module = "com.xalitoria.util:velocity", version = "0.11.1" }
+xalicraft-link = { module = "com.xalitoria:link", version = "0.1.1" }
+xalicraft-database = { module = "com.xalitoria:database", version = "0.2.2" }
+xalicraft-redis = { module = "com.xalitoria:redis", version = "0.1.1" }
 xali-chat-api = { module = "net.xalitoria.chat:api", version = "1.3.0" }
 xali-friends-api = { module = "net.xalitoria.friends:api", version = "0.6.0" }
 xali-menu-api = { module = "net.xalitoria.menu:api", version = "0.10.0" }
-xali-playtime-api = { module = "net.xalitoria.playtime:api", version = "0.2.0" }
+xali-playtime-api = { module = "net.xalitoria.playtime:api", version = "0.4.2" }
 xali-redeem-api = { module = "net.xalitoria.redeem:api", version = "0.5.0" }
 xali-refer-api = { module = "net.xalitoria.refer:api", version = "0.7.0" }
 xali-staff-api = { module = "net.xalitoria.staff:api", version = "0.3.0" }

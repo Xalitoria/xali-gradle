@@ -6,6 +6,7 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -28,9 +29,16 @@ internal fun usedRepositories(
     coordinates: List<String>,
     status: (String) -> Int? = ::headStatus,
     serves: (repository: String, group: String, version: String) -> Boolean = { _, _, _ -> true },
+    offline: Boolean = false,
 ): Map<String, String> {
     if (declared.isEmpty() || coordinates.isEmpty()) return emptyMap()
     val modules = coordinates.map { it.split(":").take(3) }.filter { it.size == 3 }.distinct()
+    if (offline) {
+        val needed = modules.flatMap { (group, _, version) ->
+            declared.keys.filter { serves(it, group, version) }
+        }.toSet()
+        return declared.filterKeys { it in needed }
+    }
     val pool = Executors.newFixedThreadPool(minOf(16, modules.size.coerceAtLeast(1)))
     try {
         val needed = modules.map { module -> pool.submit<Set<String>> { repositoriesFor(declared, module, status, serves) } }
@@ -71,18 +79,28 @@ private val client: HttpClient by lazy {
     HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(8)).build()
 }
 
+private val statusCache = ConcurrentHashMap<String, Int>()
+private const val STATUS_UNKNOWN = -1
+
 /** The HTTP status of a `HEAD` of [url] (a `GET` where the server does not answer `HEAD`), or `null` when it could not be asked. */
-internal fun headStatus(url: String): Int? = try {
-    val request = HttpRequest.newBuilder(URI(url)).timeout(Duration.ofSeconds(8)).method("HEAD", HttpRequest.BodyPublishers.noBody())
-    var response = client.send(request.build(), HttpResponse.BodyHandlers.discarding())
-    // Some servers do not answer HEAD.
-    if (response.statusCode() in listOf(405, 501)) {
-        response = client.send(HttpRequest.newBuilder(URI(url)).timeout(Duration.ofSeconds(8)).GET().build(), HttpResponse.BodyHandlers.discarding())
+internal fun headStatus(url: String): Int? {
+    statusCache[url]?.let { return if (it == STATUS_UNKNOWN) null else it }
+    val code = try {
+        val request = HttpRequest.newBuilder(URI(url)).timeout(Duration.ofSeconds(8)).method("HEAD", HttpRequest.BodyPublishers.noBody())
+        var response = client.send(request.build(), HttpResponse.BodyHandlers.discarding())
+        // Some servers do not answer HEAD.
+        if (response.statusCode() in listOf(405, 501)) {
+            response = client.send(HttpRequest.newBuilder(URI(url)).timeout(Duration.ofSeconds(8)).GET().build(), HttpResponse.BodyHandlers.discarding())
+        }
+        response.statusCode()
+    } catch (_: java.io.IOException) {
+        null
+    } catch (_: InterruptedException) {
+        Thread.currentThread().interrupt()
+        null
     }
-    response.statusCode()
-} catch (_: java.io.IOException) {
-    null
-} catch (_: InterruptedException) {
-    Thread.currentThread().interrupt()
-    null
+    if (code != null && (code == 200 || code == 404 || code == 410)) {
+        statusCache.putIfAbsent(url, code)
+    }
+    return code
 }

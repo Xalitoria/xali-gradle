@@ -229,7 +229,7 @@ class Conventions : Plugin<Project> {
             if (distDir != null && classifier !in setOf("sources", "javadoc", "all-metadata")) {
                 val prefix = "$PREFIX-$part-"
                 val suffix = if (classifier.isEmpty()) ".jar" else "-$classifier.jar"
-                val versionPattern = Regex("^" + Regex.escape(prefix) + """\d+\.\d+[^-]*""" + Regex.escape(suffix) + "$")
+                val versionPattern = Regex("^" + Regex.escape(prefix) + """\d+\.\d+[^-]*(?:-SNAPSHOT)?""" + Regex.escape(suffix) + "$")
                 jar.doLast {
                     val built = jar.archiveFile.get().asFile
                     if (built.isFile) Dist.keep(distDir, distPart, built, versionPattern)

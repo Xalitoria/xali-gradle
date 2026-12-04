@@ -17,7 +17,12 @@ private val provided = listOf(
 )
 
 private const val CENTRAL_PROXY = "https://maven-central.storage-download.googleapis.com/maven2/"
-private val central = listOf("https://repo.maven.apache.org/maven2/", "https://repo1.maven.org/maven2/", "https://repo.maven.apache.org/maven2")
+private val central = listOf(
+    "https://repo.maven.apache.org/maven2/",
+    "https://repo1.maven.org/maven2/",
+    "https://repo.maven.apache.org/maven2",
+    "https://repo1.maven.org/maven2",
+)
 
 /**
  * What a bundle loads at run time: everything declared with `api(...)` that comes from a repository (project
@@ -59,18 +64,36 @@ internal fun libraries(bundle: Bundle): Libraries? {
 
     val artifacts = configuration.incoming.artifacts.resolvedArtifacts
     val declaredRepositories = repositories(project, centralProxy)
-    val resolved = artifacts.map { set ->
+    val offline = project.gradle.startParameter.isOffline
+    val needsResolvedHashes = Kind.VELOCITY in bundle.kinds
+    val coordinates = artifacts.map { set ->
         set.mapNotNull { artifact ->
             (artifact.id.componentIdentifier as? ModuleComponentIdentifier)
                 ?.takeIf { module -> exclude.none { matches(it, module.group, module.module) } }
-                ?.let { "${it.group}:${it.module}:${it.version}:${sha256(artifact.file.readBytes())}" }
+                ?.let { "${it.group}:${it.module}:${it.version}" }
         }.distinct().sorted()
     }
+    val resolved = if (needsResolvedHashes) {
+        artifacts.map { set ->
+            set.mapNotNull { artifact ->
+                (artifact.id.componentIdentifier as? ModuleComponentIdentifier)
+                    ?.takeIf { module -> exclude.none { matches(it, module.group, module.module) } }
+                    ?.let { "${it.group}:${it.module}:${it.version}:${sha256(artifact.file.readBytes())}" }
+            }.distinct().sorted()
+        }
+    } else {
+        project.provider { emptyList() }
+    }
     return Libraries(
-        repositories = resolved.map { coordinates ->
-            usedRepositories(declaredRepositories.urls, coordinates, serves = { repository, group, version ->
-                declaredRepositories.serves[repository]?.accepts(group, version) ?: true
-            })
+        repositories = coordinates.map { coords ->
+            usedRepositories(
+                declaredRepositories.urls,
+                coords,
+                serves = { repository, group, version ->
+                    declaredRepositories.serves[repository]?.accepts(group, version) ?: true
+                },
+                offline = offline,
+            )
         },
         direct = configuration.incoming.resolutionResult.rootComponent.map { root ->
             root.dependencies.asSequence().filterIsInstance<ResolvedDependencyResult>()

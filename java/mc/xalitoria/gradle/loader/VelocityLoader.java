@@ -80,11 +80,13 @@ public final class VelocityLoader {
                 final String base = repository.getValue().getAsString();
                 try {
                     final HttpURLConnection connection = (HttpURLConnection) URI.create(base.endsWith("/") ? base + path : base + "/" + path).toURL().openConnection();
-                    connection.setConnectTimeout(10_000);
-                    connection.setReadTimeout(30_000);
-                    if (connection.getResponseCode() != 200) throw new IOException(connection.getURL() + " answered " + connection.getResponseCode());
-                    try (final InputStream in = connection.getInputStream()) {
-                        Files.copy(in, partial, StandardCopyOption.REPLACE_EXISTING);
+                    try {
+                        connection.setConnectTimeout(10_000);
+                        connection.setReadTimeout(30_000);
+                        if (connection.getResponseCode() != 200) throw new IOException(connection.getURL() + " answered " + connection.getResponseCode());
+                        try (final InputStream in = connection.getInputStream()) {
+                            Files.copy(in, partial, StandardCopyOption.REPLACE_EXISTING);
+                        }
                     } finally {
                         connection.disconnect();
                     }
@@ -115,8 +117,13 @@ public final class VelocityLoader {
                 implementation = main.getConstructor(ProxyServer.class, Logger.class, Path.class, Object.class)
                         .newInstance(server, logger, dataDirectory, this);
             } catch (final NoSuchMethodException e) {
-                implementation = main.getConstructor(ProxyServer.class, Logger.class, Path.class)
-                        .newInstance(server, logger, dataDirectory);
+                try {
+                    implementation = main.getConstructor(ProxyServer.class, Logger.class, Path.class)
+                            .newInstance(server, logger, dataDirectory);
+                } catch (final NoSuchMethodException e2) {
+                    implementation = main.getConstructor(ProxyServer.class, Logger.class)
+                            .newInstance(server, logger);
+                }
             }
             if (implementation instanceof Runnable runnable) runnable.run();
         } catch (final Exception e) {

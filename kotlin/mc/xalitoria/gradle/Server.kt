@@ -3,6 +3,7 @@ package mc.xalitoria.gradle
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import java.io.File
 import java.net.URI
+import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
@@ -162,8 +163,13 @@ internal fun registerServerTasks(bundle: Bundle, kind: Kind, options: ServerOpti
                     ?.forEach { old -> old.delete() }
             }
             val temp = File.createTempFile("${source.name}.", ".tmp", target)
-            source.copyTo(temp, overwrite = true)
-            Files.move(temp.toPath(), target.resolve(source.name).toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            try {
+                source.copyTo(temp, overwrite = true)
+                moveIntoPlace(temp, target.resolve(source.name))
+            } catch (e: Throwable) {
+                temp.delete()
+                throw e
+            }
         }
     }
 
@@ -194,6 +200,26 @@ internal fun registerServerTasks(bundle: Bundle, kind: Kind, options: ServerOpti
 /** `xali-chat-0.7.0-paper.jar` is the `xali-chat` and `-paper` of some version: the jars of one plugin on one platform. */
 private val VERSIONED = Regex("^(.+?)-\\d[\\d.]*(?:-SNAPSHOT)?(.*)\\.jar$")
 
+private fun moveIntoPlace(source: File, target: File) {
+    try {
+        Files.move(source.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+    } catch (_: AtomicMoveNotSupportedException) {
+        Files.move(source.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+    }
+}
+
 private fun download(url: String, target: File) {
-    URI.create(url).toURL().openStream().use { input -> target.outputStream().use { input.copyTo(it) } }
+    target.parentFile?.mkdirs()
+    val temp = File.createTempFile("${target.name}.", ".tmp", target.parentFile)
+    try {
+        val connection = URI.create(url).toURL().openConnection().apply {
+            connectTimeout = 15_000
+            readTimeout = 60_000
+        }
+        connection.getInputStream().use { input -> temp.outputStream().use { input.copyTo(it) } }
+        moveIntoPlace(temp, target)
+    } catch (e: Throwable) {
+        temp.delete()
+        throw e
+    }
 }

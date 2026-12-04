@@ -51,10 +51,12 @@ internal class Serves(
     val releases: Boolean = true,
     val snapshots: Boolean = true,
 ) {
+    private val compiledRegex: Regex? = regex?.let(::Regex)
+
     fun accepts(group: String, version: String): Boolean {
         if (version.endsWith("-SNAPSHOT")) { if (!snapshots) return false } else if (!releases) return false
-        if (groups.isEmpty() && regex == null) return true
-        return groups.any { group == it || group.startsWith("$it.") } || (regex != null && Regex(regex).matches(group))
+        if (groups.isEmpty() && compiledRegex == null) return true
+        return groups.any { group == it || group.startsWith("$it.") } || (compiledRegex != null && compiledRegex.matches(group))
     }
 }
 
@@ -98,7 +100,10 @@ fun RepositoryHandler.mavenSonatype() =
     }
 
 fun RepositoryHandler.mavenSpigotMC() =
-    maven("https://hub.spigotmc.org/nexus/content/repositories/snapshots/") { name = "spigotmc" }
+    maven("https://hub.spigotmc.org/nexus/content/repositories/snapshots/") {
+        name = "spigotmc"
+        declare(Serves(listOf("org.spigotmc", "net.md-5"), releases = false))
+    }
 
 fun RepositoryHandler.mavenPaperMC() {
     maven("https://repo.papermc.io/repository/maven-releases") { name = "papermc-releases" }
@@ -170,7 +175,10 @@ fun RepositoryHandler.mavenHelpChat() {
 }
 
 fun RepositoryHandler.mavenNexo() =
-    maven("https://repo.nexomc.com/releases") { name = "nexo-releases" }
+    maven("https://repo.nexomc.com/releases") {
+        name = "nexo-releases"
+        declare(Serves(listOf("com.nexomc", "team.unnamed"), snapshots = false))
+    }
 
 fun RepositoryHandler.github(project: Project, owner: String, repo: String) =
     maven("https://maven.pkg.github.com/$owner/$repo") {
