@@ -9,6 +9,7 @@ import org.gradle.api.tasks.SourceSetContainer
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
 
+/** Supported server plugin platforms and their default subdirectory names. */
 internal enum class Kind(val dir: String) { PAPER("paper"), VELOCITY("velocity") }
 
 /** A platform's block, and the project that wrote it (the project's own name is the default for [PlatformExtension.name]). */
@@ -106,6 +107,7 @@ private fun declared(project: Project, kind: Kind): Declared? {
     return of(project) ?: if (project.name == kind.dir) of(project.parent) else null
 }
 
+/** Collects the platform [Bundle]s declared on [project] (or inherited from its parent for `paper`/`velocity` subprojects). */
 internal fun bundles(project: Project): List<Bundle> {
     val kinds = Kind.entries.mapNotNull { kind -> declared(project, kind)?.let { kind to it } }.toMap()
     if (kinds.isEmpty()) return emptyList()

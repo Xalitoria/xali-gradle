@@ -116,7 +116,7 @@ internal fun registerServerTasks(bundle: Bundle, kind: Kind, options: ServerOpti
             eula?.writeText("eula=true\n")
             if (serverJar.exists()) return@doLast
             download(url, serverJar)
-            val actual = MessageDigest.getInstance("SHA-256").digest(serverJar.readBytes()).joinToString("") { "%02x".format(it) }
+            val actual = sha256(serverJar)
             if (actual != expected) {
                 serverJar.delete()
                 error("${software.id} checksum mismatch: expected $expected, got $actual")

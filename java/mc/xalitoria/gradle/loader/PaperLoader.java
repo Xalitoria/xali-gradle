@@ -29,6 +29,7 @@ import java.util.Map;
 @SuppressWarnings("UnstableApiUsage")
 public final class PaperLoader implements PluginLoader {
 
+    /** Registers all dependencies and repositories declared in {@code /loader.json} with Paper's Maven resolver. */
     @Override
     public void classloader(final @NotNull PluginClasspathBuilder classpathBuilder) {
         final JsonObject manifest;

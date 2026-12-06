@@ -6,9 +6,10 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
+import java.util.concurrent.Semaphore
 
 private val logger = Logging.getLogger("mc.xalitoria.gradle.loader")
 
@@ -39,15 +40,22 @@ internal fun usedRepositories(
         }.toSet()
         return declared.filterKeys { it in needed }
     }
-    val pool = Executors.newFixedThreadPool(minOf(16, modules.size.coerceAtLeast(1)))
-    try {
-        val needed = modules.map { module -> pool.submit<Set<String>> { repositoriesFor(declared, module, status, serves) } }
-            .flatMap { it.get() }.toSet()
+    if (modules.size == 1) {
+        val needed = repositoriesFor(declared, modules[0], status, serves)
         return declared.filterKeys { it in needed }
-    } finally {
-        pool.shutdown()
-        pool.awaitTermination(1, TimeUnit.SECONDS)
     }
+    val futures = modules.map { module ->
+        CompletableFuture.supplyAsync({
+            probePermits.acquire()
+            try {
+                repositoriesFor(declared, module, status, serves)
+            } finally {
+                probePermits.release()
+            }
+        }, probeExecutor)
+    }
+    val needed = futures.flatMap { it.join() }.toSet()
+    return declared.filterKeys { it in needed }
 }
 
 /** The names of the repositories that serve [module] (`group`, `name`, `version`): the one that has it, and those that were not asked or did not say. */
@@ -75,16 +83,30 @@ private fun repositoriesFor(
     return if (found == null) unknown else unknown + found
 }
 
+private val probePermits = Semaphore(16)
+private val probeExecutor = Executors.newVirtualThreadPerTaskExecutor()
+
 private val client: HttpClient by lazy {
     HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(8)).build()
 }
 
-private val statusCache = ConcurrentHashMap<String, Int>()
-private const val STATUS_UNKNOWN = -1
+private data class CachedStatus(val code: Int, val expiresAt: Long)
+
+private const val HIT_TTL_MS = 30 * 60_000L
+private const val MISS_TTL_MS = 5 * 60_000L
+private val statusCache = ConcurrentHashMap<String, CachedStatus>()
+private val inFlight = ConcurrentHashMap<String, CompletableFuture<Int?>>()
 
 /** The HTTP status of a `HEAD` of [url] (a `GET` where the server does not answer `HEAD`), or `null` when it could not be asked. */
 internal fun headStatus(url: String): Int? {
-    statusCache[url]?.let { return if (it == STATUS_UNKNOWN) null else it }
+    val now = System.currentTimeMillis()
+    statusCache[url]?.let { cached ->
+        if (now < cached.expiresAt) return cached.code
+        statusCache.remove(url, cached)
+    }
+    val ours = CompletableFuture<Int?>()
+    val existing = inFlight.putIfAbsent(url, ours)
+    if (existing != null) return existing.join()
     val code = try {
         val request = HttpRequest.newBuilder(URI(url)).timeout(Duration.ofSeconds(8)).method("HEAD", HttpRequest.BodyPublishers.noBody())
         var response = client.send(request.build(), HttpResponse.BodyHandlers.discarding())
@@ -98,9 +120,13 @@ internal fun headStatus(url: String): Int? {
     } catch (_: InterruptedException) {
         Thread.currentThread().interrupt()
         null
+    } finally {
+        inFlight.remove(url, ours)
     }
     if (code != null && (code == 200 || code == 404 || code == 410)) {
-        statusCache.putIfAbsent(url, code)
+        val ttl = if (code == 200) HIT_TTL_MS else MISS_TTL_MS
+        statusCache[url] = CachedStatus(code, System.currentTimeMillis() + ttl)
     }
+    ours.complete(code)
     return code
 }

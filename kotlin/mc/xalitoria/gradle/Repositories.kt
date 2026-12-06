@@ -3,7 +3,6 @@
 package mc.xalitoria.gradle.repo
 
 import org.gradle.api.Project
-import org.gradle.api.artifacts.dsl.DependencyHandler
 import org.gradle.api.artifacts.dsl.RepositoryHandler
 import org.gradle.api.artifacts.repositories.MavenArtifactRepository
 import org.gradle.api.plugins.ExtensionAware
@@ -13,6 +12,7 @@ import java.net.URI
 private fun RepositoryHandler.maven(url: String, configure: MavenArtifactRepository.() -> Unit = {}): MavenArtifactRepository =
     maven { repository -> repository.setUrl(url); repository.configure() }
 
+/** Reads a credential or setting from the [environment] variable first, falling back to the Gradle [property]. */
 internal fun Project.property(environment: String, property: String): String? =
     System.getenv(environment) ?: findProperty(property) as? String
 
@@ -21,14 +21,6 @@ internal val XALI_GROUPS = listOf("com.xalitoria", "net.xalitoria", "mc.xalitori
 
 /** Built from source and installed in the local Maven repository: no public repository has it, see the catalog. */
 internal val LOCAL_GROUPS = listOf("com.discordsrv")
-
-/**
- * `kotlinx("coroutines-core")` is `org.jetbrains.kotlinx:kotlinx-coroutines-core:+`: whatever is newest the day it is
- * built, so the build changes without a commit and the catalog's pin is not what it gets.
- */
-@Deprecated("Declare the library from the catalog: libs.kotlinx.coroutines, libs.kotlinx.serialization.core, ...")
-fun DependencyHandler.kotlinx(module: String, version: String? = "+"): Any =
-    "org.jetbrains.kotlinx:kotlinx-" + module + (version?.let { ":$it" } ?: ":+")
 
 /** A Reposilite (or any Maven) repository that takes `MAVEN_USER` and `MAVEN_TOKEN`, or `maven.user` and `maven.token`. */
 fun RepositoryHandler.reposilite(project: Project, url: String) =
@@ -53,6 +45,7 @@ internal class Serves(
 ) {
     private val compiledRegex: Regex? = regex?.let(::Regex)
 
+    /** Returns whether this repository's content filter allows [group] at [version]. */
     fun accepts(group: String, version: String): Boolean {
         if (version.endsWith("-SNAPSHOT")) { if (!snapshots) return false } else if (!releases) return false
         if (groups.isEmpty() && compiledRegex == null) return true
@@ -82,6 +75,7 @@ private fun MavenArtifactRepository.declare(content: Serves) {
 // that comes after it, and answers for a name it should never be trusted with (a dependency-confusion door). Central and
 // PaperMC (which proxies Central and holds the Mojang libraries) are the two that serve anything.
 
+/** Xalitoria releases and snapshots repositories, restricted to Xali library/API groups. */
 fun RepositoryHandler.mavenXalitoria() {
     maven("https://maven.xali.host/releases") {
         name = "xalitoria-releases"
@@ -93,21 +87,31 @@ fun RepositoryHandler.mavenXalitoria() {
     }
 }
 
+/** Sonatype OSS snapshots repository, restricted to snapshot versions. */
 fun RepositoryHandler.mavenSonatype() =
     maven("https://oss.sonatype.org/content/repositories/snapshots") {
         name = "sonatype"
         declare(Serves(releases = false))
     }
 
+/** SpigotMC snapshots repository, restricted to Spigot and BungeeCord groups. */
 fun RepositoryHandler.mavenSpigotMC() =
     maven("https://hub.spigotmc.org/nexus/content/repositories/snapshots/") {
         name = "spigotmc"
         declare(Serves(listOf("org.spigotmc", "net.md-5"), releases = false))
     }
 
+/** PaperMC releases and public group repositories (Paper, Folia, Velocity, and Mojang proxies). */
 fun RepositoryHandler.mavenPaperMC() {
-    maven("https://repo.papermc.io/repository/maven-releases") { name = "papermc-releases" }
-    maven("https://repo.papermc.io/repository/maven-public") { name = "papermc-public" }
+    maven("https://repo.papermc.io/repository/maven-releases") {
+        name = "papermc-releases"
+        declare(Serves(snapshots = false))
+        content { XALI_GROUPS.forEach(it::excludeGroupAndSubgroups) }
+    }
+    maven("https://repo.papermc.io/repository/maven-public") {
+        name = "papermc-public"
+        content { XALI_GROUPS.forEach(it::excludeGroupAndSubgroups) }
+    }
 }
 
 /** BG-Software's API repository: SuperiorSkyblock's API (`com.bgsoftware:SuperiorSkyblockAPI`), which its own plugin and its addons compile against. */
@@ -131,12 +135,14 @@ fun RepositoryHandler.mavenJitpack() =
         declare(Serves(regex = """com\.github\.(?!NuVotifier\b).*"""))
     }
 
+/** CodeMC public repository for NBT-API, SkinsRestorer, PacketEvents, and HolographicDisplays. */
 fun RepositoryHandler.mavenCodeMCPublic() =
     maven("https://repo.codemc.io/repository/maven-public/") {
         name = "CodeMC-public"
         declare(Serves(listOf("de.tr7zw", "net.skinsrestorer", "com.github.retrooper", "me.filoghost.holographicdisplays")))
     }
 
+/** CodeMC CreatorFromHell repository for VaultUnlocked API artifacts. */
 fun RepositoryHandler.mavenCodeMC() =
     maven("https://repo.codemc.io/repository/creatorfromhell/") {
         name = "CodeMC-creatorfromhell"
@@ -163,6 +169,7 @@ fun RepositoryHandler.mavenDmulloy2() =
         declare(Serves(listOf("net.dmulloy2", "com.comphenix.protocol")))
     }
 
+/** HelpChat (ExtendedClip) releases and snapshots repositories for PlaceholderAPI. */
 fun RepositoryHandler.mavenHelpChat() {
     maven("https://repo.extendedclip.com/snapshots") {
         name = "HelpChat-snapshots"
@@ -174,12 +181,14 @@ fun RepositoryHandler.mavenHelpChat() {
     }
 }
 
+/** Nexo releases repository for Nexo and `team.unnamed` creative artifacts. */
 fun RepositoryHandler.mavenNexo() =
     maven("https://repo.nexomc.com/releases") {
         name = "nexo-releases"
         declare(Serves(listOf("com.nexomc", "team.unnamed"), snapshots = false))
     }
 
+/** GitHub Packages repository for [owner]/[repo], authenticated via `GITHUB_USER` and `GITHUB_TOKEN`. */
 fun RepositoryHandler.github(project: Project, owner: String, repo: String) =
     maven("https://maven.pkg.github.com/$owner/$repo") {
         name = "GithubPackages"

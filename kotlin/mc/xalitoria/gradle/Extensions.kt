@@ -18,6 +18,7 @@ open class Dependency {
     var joinClasspath: Boolean = true
 }
 
+/** Named container of plugin dependencies declared inside `serverDependencies`, `bootstrapDependencies`, or `dependencies`. */
 open class Dependencies {
     internal val all = linkedMapOf<String, Dependency>()
 
@@ -93,6 +94,7 @@ abstract class PlatformExtension {
 
     val loader: LoaderOptions = LoaderOptions()
 
+    /** Configures runtime library loading for this platform. */
     fun loader(block: LoaderOptions.() -> Unit) {
         loader.apply(block)
     }
@@ -100,11 +102,13 @@ abstract class PlatformExtension {
     /** The dev server the plugin is installed on and run with. */
     abstract val server: ServerOptions
 
+    /** Configures the dev server tasks (`runServer`/`runProxy`, `installPlugin`). */
     fun server(block: ServerOptions.() -> Unit) {
         server.apply(block)
     }
 }
 
+/** DSL block (`paper { }`) describing a Paper or Folia plugin descriptor, loader, and dev server. */
 open class PaperExtension : PlatformExtension() {
     override val server = ServerOptions(Software.PAPER)
 
@@ -120,15 +124,18 @@ open class PaperExtension : PlatformExtension() {
     internal val serverDeps = Dependencies()
     internal val bootstrapDeps = Dependencies()
 
+    /** Declares server-phase plugin dependencies written to `paper-plugin.yml`. */
     fun serverDependencies(block: Dependencies.() -> Unit) {
         serverDeps.apply(block)
     }
 
+    /** Declares bootstrap-phase plugin dependencies written to `paper-plugin.yml`. */
     fun bootstrapDependencies(block: Dependencies.() -> Unit) {
         bootstrapDeps.apply(block)
     }
 }
 
+/** DSL block (`velocity { }`) describing a Velocity plugin descriptor, loader, and dev proxy. */
 open class VelocityExtension : PlatformExtension() {
     override val server = ServerOptions(Software.VELOCITY)
 
@@ -137,6 +144,7 @@ open class VelocityExtension : PlatformExtension() {
     var url: String? = null
     internal val deps = Dependencies()
 
+    /** Declares Velocity plugin dependencies written to `velocity-plugin.json`. */
     fun dependencies(block: Dependencies.() -> Unit) {
         deps.apply(block)
     }

@@ -123,8 +123,9 @@ repositories {
 }
 ```
 
-A dependency declared with `+` is whatever is newest the day it is built, so the build changes without a commit. Declare libraries
-from the catalog. The `kotlinx(...)` helper that wrote `+` is deprecated.
+A dependency declared with `+` is whatever is newest the day it is built, so the build changes without a commit and breaks
+Gradle's configuration cache. Declare exact versions from the catalog. See [wiki/Plugin-DSL.md](wiki/Plugin-DSL.md) for
+complete DSL and repository examples.
 
 #### Publishing
 

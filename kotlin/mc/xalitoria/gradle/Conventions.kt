@@ -18,7 +18,6 @@ import org.gradle.api.GradleException
 import org.gradle.api.JavaVersion
 import org.gradle.api.Plugin
 import org.gradle.api.Project
-import org.gradle.api.Task
 import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.file.DuplicatesStrategy
 import org.gradle.api.publish.maven.tasks.PublishToMavenRepository
@@ -66,18 +65,21 @@ class Conventions : Plugin<Project> {
             mavenLocal { it.content { content ->
                 (if (project.rootProject.isWorkspace()) LOCAL_GROUPS else XALI_GROUPS + LOCAL_GROUPS).forEach(content::includeGroupAndSubgroups)
             } }
-            mavenCentral()
+            // Strictly content-filtered Xali repos come before Central, and Central/PaperMC exclude Xali groups so
+            // Central rate-limits (429) or transient misses never probe public repos for Xali artifacts.
+            mavenXalitoria()
+            mavenCentral { it.content { content -> XALI_GROUPS.forEach(content::excludeGroupAndSubgroups) } }
             mavenSonatype()
             mavenCodeMC()
             mavenCodeMCPublic()
             mavenBgSoftware()
             mavenEssentialsX()
-            mavenPaperMC()
             mavenJitpack()
             githubNuVotifier()
             mavenHelpChat()
             mavenDmulloy2()
-            mavenXalitoria()
+            // Unfiltered fallback last, so content-filtered repos never send 404s to PaperMC first.
+            mavenPaperMC()
             // A Xali library one version ahead of what maven.xali.host has (not published yet) is found here, once it was put in the local
             // repository with publishToMavenLocal, so the plugins that use it can be built and tested before it is released. Last, so
             // that what is published is always preferred; a module built on its own already looks there first (above).
@@ -88,6 +90,8 @@ class Conventions : Plugin<Project> {
 
         if (!project.pluginManager.hasPlugin("org.jetbrains.kotlin.multiplatform")) kotlin(project)
 
+        if (project.rootProject.isWorkspace()) workspace(project)
+
         reproducible(project)
         aggregate(project)
 
@@ -95,6 +99,37 @@ class Conventions : Plugin<Project> {
             name(project)
             publish(project)
             kotlinVersion(project)
+        }
+    }
+
+    /**
+     * Workspace-only setup (moved here from root `build.gradle.kts` `subprojects {}` so Configure on Demand works):
+     * live dependency substitution against checked-out sibling modules and the shared Folia/Velocity dev servers.
+     */
+    private fun workspace(project: Project) {
+        val root = project.rootProject
+        val topModule = project.path.split(":").getOrNull(1)
+        if (topModule in SHARED_SERVER_MODULES) {
+            project.pluginManager.withPlugin("mc.xalitoria.minecraft") {
+                project.extensions.configure(PaperExtension::class.java) { ext ->
+                    ext.server {
+                        software = Software.FOLIA
+                        directory = root.rootDir.resolve("run/folia")
+                    }
+                }
+                project.extensions.configure(VelocityExtension::class.java) { ext ->
+                    ext.server { directory = root.rootDir.resolve("run/velocity") }
+                }
+            }
+        }
+        project.configurations.matching {
+            it.name.endsWith("compileClasspath", ignoreCase = true) || it.name == "testRuntimeClasspath"
+        }.configureEach { cfg ->
+            cfg.resolutionStrategy.dependencySubstitution { subs ->
+                LIVE_MODULES.forEach { (module, path) ->
+                    if (root.findProject(path) != null) subs.substitute(subs.module(module)).using(subs.project(path))
+                }
+            }
         }
     }
 
@@ -116,13 +151,21 @@ class Conventions : Plugin<Project> {
         for (name in listOf("build", "check", "test")) {
             project.tasks.matching { it.name == name }.configureEach { task ->
                 // Asked when the task graph is built, after every part has applied its plugins.
-                task.dependsOn(Callable { project.childProjects.values.mapNotNull { lifecycleTask(it, name) } })
+                // Returning task paths (rather than Task instances) avoids eager task realization and ensures
+                // Gradle's Configure on Demand evaluates each child's build script before executing its task.
+                task.dependsOn(Callable { project.childProjects.values.mapNotNull { lifecycleTaskPath(it, name) } })
             }
         }
     }
 
-    private fun lifecycleTask(child: Project, name: String): Task? =
-        child.tasks.findByName(name) ?: if (name == "test") child.tasks.findByName("allTests") else null
+    private fun lifecycleTaskPath(child: Project, name: String): String? {
+        val taskName = when {
+            name in child.tasks.names -> name
+            name == "test" && "allTests" in child.tasks.names -> "allTests"
+            else -> return null
+        }
+        return "${child.path}:$taskName"
+    }
 
     /**
      * Every repository names the Kotlin plugin version in `kotlin.version` of its `gradle.properties` (settings cannot read
@@ -155,8 +198,6 @@ class Conventions : Plugin<Project> {
                 "-opt-in=kotlin.time.ExperimentalTime",
                 "-opt-in=kotlin.uuid.ExperimentalUuidApi",
                 "-opt-in=kotlin.concurrent.atomics.ExperimentalAtomicApi",
-                "-opt-in=kotlinx.serialization.ExperimentalSerializationApi",
-                "-opt-in=kotlinx.serialization.InternalSerializationApi",
                 // Language previews that every module is written against. They change how ordinary Kotlin reads:
                 //  - collection literals: `[a, b]` is a List and `[]` an empty one;
                 //  - name-based destructuring: `val [a, b] = pair` for positions (Pair, Triple), `val (x, y) = point` by property name;
@@ -165,6 +206,23 @@ class Conventions : Plugin<Project> {
                 "-Xname-based-destructuring=complete",
                 "-Xcontext-sensitive-resolution",
             )
+            // Opt into kotlinx.serialization experimental APIs only for projects that actually use kotlinx.serialization,
+            // and align coreLibrariesVersion with the catalog once settings-level plugins have resolved.
+            project.afterEvaluate {
+                val usesSerialization = project.pluginManager.hasPlugin("org.jetbrains.kotlin.plugin.serialization") ||
+                    project.configurations.any { cfg ->
+                        cfg.dependencies.any { it.group == "org.jetbrains.kotlinx" && it.name.startsWith("kotlinx-serialization") }
+                    }
+                if (usesSerialization) {
+                    ext.compilerOptions.freeCompilerArgs.addAll(
+                        "-opt-in=kotlinx.serialization.ExperimentalSerializationApi",
+                        "-opt-in=kotlinx.serialization.InternalSerializationApi",
+                    )
+                }
+                project.extensions.findByType(VersionCatalogsExtension::class.java)?.find("libs")
+                    ?.flatMap { it.findVersion("kotlin") }
+                    ?.ifPresent { ext.coreLibrariesVersion = it.requiredVersion }
+            }
             ext.sourceSets.getByName("main").let { set ->
                 set.kotlin.srcDirs("kotlin")
                 set.resources.srcDirs("resources")
@@ -172,12 +230,6 @@ class Conventions : Plugin<Project> {
             ext.sourceSets.getByName("test").let { set ->
                 set.kotlin.srcDirs("test")
                 set.resources.srcDirs("test-resources")
-            }
-            // The catalog is not there yet while a settings-level plugin request is applied, so it is read afterwards.
-            project.afterEvaluate {
-                project.extensions.findByType(VersionCatalogsExtension::class.java)?.find("libs")
-                    ?.flatMap { it.findVersion("kotlin") }
-                    ?.ifPresent { ext.coreLibrariesVersion = it.requiredVersion }
             }
         }
 
@@ -207,7 +259,7 @@ class Conventions : Plugin<Project> {
         val platform = project.name in PLATFORMS && !project.pluginManager.hasPlugin("maven-publish")
         val libs = if (workspace) project.rootProject.layout.buildDirectory.dir("libs/${module.name}") else module.layout.buildDirectory.dir("libs")
         // The newest jar of every part is also kept in the workspace's build/dist, loose and in the folder of its part (see [Dist]).
-        val distDir = if (workspace) project.rootProject.layout.buildDirectory.dir("dist").get().asFile else null
+        val distDirProvider = if (workspace) project.rootProject.layout.buildDirectory.dir("dist") else null
         val distPart = when {
             platform -> project.name
             project.name in Dist.PARTS -> project.name
@@ -223,16 +275,17 @@ class Conventions : Plugin<Project> {
             jar.archiveVersion.set(project.provider { project.version.toString() })
             val classifier = when {
                 jar.name == "jar" || jar.name == "shadowJar" -> if (platform) project.name else ""
-                else -> jar.name.removeSuffix("Jar").replace(Regex("([a-z])([A-Z])"), "$1-$2").lowercase()
+                else -> jar.name.removeSuffix("Jar").replace(CAMEL_BOUNDARY, "$1-$2").lowercase()
             }
             jar.archiveClassifier.set(classifier)
-            if (distDir != null && classifier !in setOf("sources", "javadoc", "all-metadata")) {
+            if (distDirProvider != null && classifier !in NON_DIST_CLASSIFIERS) {
                 val prefix = "$PREFIX-$part-"
                 val suffix = if (classifier.isEmpty()) ".jar" else "-$classifier.jar"
                 val versionPattern = Regex("^" + Regex.escape(prefix) + """\d+\.\d+[^-]*(?:-SNAPSHOT)?""" + Regex.escape(suffix) + "$")
+                val archiveFile = jar.archiveFile
                 jar.doLast {
-                    val built = jar.archiveFile.get().asFile
-                    if (built.isFile) Dist.keep(distDir, distPart, built, versionPattern)
+                    val built = archiveFile.get().asFile
+                    if (built.isFile) Dist.keep(distDirProvider.get().asFile, distPart, built, versionPattern)
                 }
             }
         }
@@ -303,6 +356,32 @@ class Conventions : Plugin<Project> {
         const val PREFIX = "xali"
         const val REPOSITORY = "xali"
         val PLATFORMS = Kind.entries.map { it.dir }.toSet()
+        val CAMEL_BOUNDARY = Regex("([a-z])([A-Z])")
+        val NON_DIST_CLASSIFIERS = setOf("sources", "javadoc", "all-metadata")
+        val SHARED_SERVER_MODULES = setOf(
+            "auctions", "chat", "crates", "eco", "friends", "menu",
+            "playtime", "redeem", "refer", "sploit", "staff", "tags",
+        )
+        val LIVE_MODULES = mapOf(
+            "com.xalitoria.util:common" to ":util:common",
+            "com.xalitoria.util:paper" to ":util:paper",
+            "com.xalitoria.util:velocity" to ":util:velocity",
+            "com.xalitoria:link" to ":util:link",
+            "com.xalitoria:database" to ":util:database",
+            "com.xalitoria:redis" to ":util:redis",
+            "com.xalitoria:color" to ":util:color",
+            "net.xalitoria.chat:api" to ":chat:api",
+            "net.xalitoria.auctions:api" to ":auctions:api",
+            "net.xalitoria.crates:api" to ":crates:api",
+            "net.xalitoria.friends:api" to ":friends:api",
+            "net.xalitoria.menu:api" to ":menu:api",
+            "net.xalitoria.playtime:api" to ":playtime:api",
+            "net.xalitoria.redeem:api" to ":redeem:api",
+            "net.xalitoria.refer:api" to ":refer:api",
+            "net.xalitoria.staff:api" to ":staff:api",
+            "net.xalitoria.tags:api" to ":tags:api",
+            "net.xalitoria.sploit:api" to ":sploit:api",
+        )
     }
 }
 

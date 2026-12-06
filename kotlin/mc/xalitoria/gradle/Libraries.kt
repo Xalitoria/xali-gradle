@@ -8,7 +8,9 @@ import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.artifacts.repositories.MavenArtifactRepository
 import org.gradle.api.artifacts.result.ResolvedDependencyResult
 import org.gradle.api.provider.Provider
+import java.io.File
 import java.security.MessageDigest
+import java.util.HexFormat
 
 /** Libraries the platforms already have, so a plugin never loads a second copy. */
 private val provided = listOf(
@@ -46,6 +48,7 @@ private fun matches(pattern: String, group: String, name: String): Boolean = whe
     else -> pattern == group || pattern == "$group:$name"
 }
 
+/** Resolves the external `api` dependencies of [bundle] into runtime [Libraries] for the generated plugin loader. */
 internal fun libraries(bundle: Bundle): Libraries? {
     val project = bundle.project
     val declared = bundle.layout.apiConfigurations().flatMap { it.dependencies }.filterIsInstance<ExternalModuleDependency>()
@@ -78,7 +81,7 @@ internal fun libraries(bundle: Bundle): Libraries? {
             set.mapNotNull { artifact ->
                 (artifact.id.componentIdentifier as? ModuleComponentIdentifier)
                     ?.takeIf { module -> exclude.none { matches(it, module.group, module.module) } }
-                    ?.let { "${it.group}:${it.module}:${it.version}:${sha256(artifact.file.readBytes())}" }
+                    ?.let { "${it.group}:${it.module}:${it.version}:${sha256(artifact.file)}" }
             }.distinct().sorted()
         }
     } else {
@@ -117,12 +120,13 @@ internal fun libraries(bundle: Bundle): Libraries? {
 private fun repositories(project: Project, centralProxy: Boolean): DeclaredRepositories {
     val owners = generateSequence(project) { it.parent }.toList() + project.allprojects
     val result = linkedMapOf<String, String>()
+    val seenUrls = hashSetOf<String>()
     val serves = linkedMapOf<String, Serves>()
     owners.flatMap { it.repositories.filterIsInstance<MavenArtifactRepository>() }.forEach { repository ->
         var url = repository.url.toString()
         if (!url.startsWith("http")) return@forEach
         if (centralProxy && url in central) url = CENTRAL_PROXY
-        if (url.trimEnd('/') !in result.values.map { it.trimEnd('/') }) {
+        if (seenUrls.add(url.trimEnd('/'))) {
             var name = repository.name
             while (name in result) name += "_"
             result[name] = url
@@ -135,4 +139,15 @@ private fun repositories(project: Project, centralProxy: Boolean): DeclaredRepos
 /** The web addresses of the repositories by name, and for those that restrict what they serve, what that is. */
 private class DeclaredRepositories(val urls: Map<String, String>, val serves: Map<String, Serves>)
 
-private fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+internal fun sha256(file: File): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    val buffer = ByteArray(32_768)
+    file.inputStream().use { input ->
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            digest.update(buffer, 0, read)
+        }
+    }
+    return HexFormat.of().formatHex(digest.digest())
+}

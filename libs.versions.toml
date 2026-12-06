@@ -1,7 +1,7 @@
 [versions]
 kotlin = "2.4.21"
 shadow = "9.6.1"
-minecraft = "26.3.build.+"
+minecraft = "26.3.build.273-stable"
 # Folia publishes no stable build of 26.3 yet; this is the newest of its dev line.
 folia = "26.3.build.6-alpha"
 jackson = "2.22.4"

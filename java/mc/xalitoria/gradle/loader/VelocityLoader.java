@@ -14,16 +14,27 @@ import org.slf4j.Logger;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.net.HttpURLConnection;
+import java.io.OutputStream;
 import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 /**
  * Template for the entry point the Gradle plugin writes into a Velocity plugin (see {@code GenerateLoaderClasses}).
@@ -57,42 +68,118 @@ public final class VelocityLoader {
     private void loadLibraries(final JsonObject manifest) throws IOException {
         final Path folder = dataDirectory.resolve("libraries");
         Files.createDirectories(folder);
+        final List<Path> jars = new ArrayList<>();
+        final List<JsonObject> missing = new ArrayList<>();
+        final List<Path> missingTargets = new ArrayList<>();
+        final byte[] buffer = new byte[32_768];
+        final MessageDigest digest = newSha256();
         for (final JsonElement element : manifest.getAsJsonArray("libraries")) {
             final JsonObject library = element.getAsJsonObject();
             final String[] gav = library.get("coordinates").getAsString().split(":");
             final String sha256 = library.get("sha256").getAsString();
             final Path jar = folder.resolve(gav[0] + "." + gav[1] + "-" + gav[2] + ".jar");
-            if (!Files.isRegularFile(jar) || !sha256(jar).equals(sha256)) {
-                logger.info("Downloading {}", library.get("coordinates").getAsString());
-                download(manifest, gav, sha256, jar);
+            jars.add(jar);
+            if (!Files.isRegularFile(jar) || !sha256(jar, digest, buffer).equals(sha256)) {
+                missing.add(library);
+                missingTargets.add(jar);
             }
+        }
+        if (!missing.isEmpty()) {
+            final List<String> repositories = new ArrayList<>();
+            for (final Map.Entry<String, JsonElement> entry : manifest.getAsJsonObject("repositories").entrySet()) {
+                final String base = entry.getValue().getAsString();
+                repositories.add(base.endsWith("/") ? base : base + "/");
+            }
+            final HttpClient http = HttpClient.newBuilder()
+                    .followRedirects(HttpClient.Redirect.NORMAL)
+                    .connectTimeout(Duration.ofSeconds(10))
+                    .build();
+            if (missing.size() == 1) {
+                final JsonObject library = missing.get(0);
+                final String coordinates = library.get("coordinates").getAsString();
+                logger.info("Downloading {}", coordinates);
+                download(http, repositories, coordinates.split(":"), library.get("sha256").getAsString(), missingTargets.get(0), digest, buffer);
+            } else {
+                final ExecutorService pool = Executors.newFixedThreadPool(Math.min(4, missing.size()));
+                try {
+                    final List<Future<Void>> futures = new ArrayList<>(missing.size());
+                    for (int i = 0; i < missing.size(); i++) {
+                        final JsonObject library = missing.get(i);
+                        final Path target = missingTargets.get(i);
+                        final String coordinates = library.get("coordinates").getAsString();
+                        final String expected = library.get("sha256").getAsString();
+                        futures.add(pool.submit(() -> {
+                            logger.info("Downloading {}", coordinates);
+                            download(http, repositories, coordinates.split(":"), expected, target, newSha256(), new byte[32_768]);
+                            return null;
+                        }));
+                    }
+                    for (final Future<Void> future : futures) {
+                        try {
+                            future.get();
+                        } catch (final InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            throw new IOException("Interrupted while downloading plugin libraries", e);
+                        } catch (final ExecutionException e) {
+                            final Throwable cause = e.getCause();
+                            if (cause instanceof IOException io) throw io;
+                            if (cause instanceof RuntimeException rt) throw rt;
+                            throw new IOException("Failed to download plugin library", cause);
+                        }
+                    }
+                } finally {
+                    pool.shutdownNow();
+                }
+            }
+        }
+        for (final Path jar : jars) {
             server.getPluginManager().addToClasspath(this, jar);
         }
     }
 
-    /** Tries each repository in turn; the jar is only put in place once its checksum is right. */
-    private void download(final JsonObject manifest, final String[] gav, final String sha256, final Path target) throws IOException {
+    /** Tries each repository in turn; hashes while streaming and only moves the jar into place once its checksum matches. */
+    private void download(
+            final HttpClient http,
+            final List<String> repositories,
+            final String[] gav,
+            final String sha256,
+            final Path target,
+            final MessageDigest digest,
+            final byte[] buffer
+    ) throws IOException {
         final String path = gav[0].replace('.', '/') + "/" + gav[1] + "/" + gav[2] + "/" + gav[1] + "-" + gav[2] + ".jar";
         final Path partial = target.resolveSibling(target.getFileName() + ".part");
         final IOException failure = new IOException("Could not download " + String.join(":", gav) + " from any repository");
         try {
-            for (final Map.Entry<String, JsonElement> repository : manifest.getAsJsonObject("repositories").entrySet()) {
-                final String base = repository.getValue().getAsString();
+            for (final String base : repositories) {
+                final URI uri = URI.create(base + path);
                 try {
-                    final HttpURLConnection connection = (HttpURLConnection) URI.create(base.endsWith("/") ? base + path : base + "/" + path).toURL().openConnection();
-                    try {
-                        connection.setConnectTimeout(10_000);
-                        connection.setReadTimeout(30_000);
-                        if (connection.getResponseCode() != 200) throw new IOException(connection.getURL() + " answered " + connection.getResponseCode());
-                        try (final InputStream in = connection.getInputStream()) {
-                            Files.copy(in, partial, StandardCopyOption.REPLACE_EXISTING);
+                    final HttpRequest request = HttpRequest.newBuilder(uri)
+                            .timeout(Duration.ofSeconds(30))
+                            .GET()
+                            .build();
+                    final HttpResponse<InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
+                    if (response.statusCode() != 200) {
+                        try (final InputStream ignored = response.body()) {
+                            // Drain/close response stream before moving on.
                         }
-                    } finally {
-                        connection.disconnect();
+                        throw new IOException(uri + " answered " + response.statusCode());
                     }
-                    if (!sha256(partial).equals(sha256)) throw new IOException(connection.getURL() + " is not the expected jar (checksum differs)");
+                    digest.reset();
+                    try (final DigestInputStream in = new DigestInputStream(response.body(), digest);
+                         final OutputStream out = Files.newOutputStream(partial)) {
+                        int read;
+                        while ((read = in.read(buffer)) >= 0) {
+                            out.write(buffer, 0, read);
+                        }
+                    }
+                    final String actual = HexFormat.of().formatHex(digest.digest());
+                    if (!actual.equals(sha256)) throw new IOException(uri + " is not the expected jar (checksum differs)");
                     Files.move(partial, target, StandardCopyOption.REPLACE_EXISTING);
                     return;
+                } catch (final InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException("Interrupted while downloading " + uri, e);
                 } catch (final IOException e) {
                     failure.addSuppressed(e);
                 }
@@ -103,6 +190,7 @@ public final class VelocityLoader {
         }
     }
 
+    /** Downloads verified runtime libraries from {@code /loader.json}, extends the classpath, and starts the real plugin. */
     @Subscribe
     public void onInitialize(final ProxyInitializeEvent event) {
         try {
@@ -131,6 +219,7 @@ public final class VelocityLoader {
         }
     }
 
+    /** Closes the instantiated plugin implementation when it implements {@link AutoCloseable}. */
     @Subscribe
     public void onShutdown(final ProxyShutdownEvent event) {
         if (!(implementation instanceof AutoCloseable closeable)) return;
@@ -141,11 +230,22 @@ public final class VelocityLoader {
         }
     }
 
-    private static String sha256(final Path file) throws IOException {
+    private static MessageDigest newSha256() {
         try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file)));
+            return MessageDigest.getInstance("SHA-256");
         } catch (final NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    private static String sha256(final Path file, final MessageDigest digest, final byte[] buffer) throws IOException {
+        digest.reset();
+        try (final InputStream in = Files.newInputStream(file)) {
+            int read;
+            while ((read = in.read(buffer)) >= 0) {
+                digest.update(buffer, 0, read);
+            }
+        }
+        return HexFormat.of().formatHex(digest.digest());
     }
 }

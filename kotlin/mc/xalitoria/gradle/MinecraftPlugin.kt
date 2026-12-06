@@ -72,8 +72,9 @@ class MinecraftPlugin : Plugin<Project> {
             // Libraries the loader fetches have no place in the shaded jar.
             val closure = libraries.closure
             project.tasks.withType(ShadowJar::class.java).configureEach { shadow ->
+                val resolvedClosure = lazy { closure.get() }
                 shadow.dependencies { filter ->
-                    filter.exclude { "${it.moduleGroup}:${it.moduleName}" in closure.get() }
+                    filter.exclude { "${it.moduleGroup}:${it.moduleName}" in resolvedClosure.value }
                 }
             }
         }

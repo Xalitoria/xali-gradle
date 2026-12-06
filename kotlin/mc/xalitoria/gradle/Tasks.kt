@@ -11,6 +11,7 @@ import org.gradle.api.tasks.TaskAction
 import org.gradle.work.DisableCachingByDefault
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.ClassWriter
+import org.objectweb.asm.Opcodes
 import org.objectweb.asm.commons.ClassRemapper
 import org.objectweb.asm.commons.SimpleRemapper
 
@@ -26,6 +27,7 @@ abstract class WriteFile : DefaultTask() {
     @get:OutputDirectory
     abstract val outputDirectory: DirectoryProperty
 
+    /** Writes [content] to [fileName] inside [outputDirectory]. */
     @TaskAction
     fun write() {
         outputDirectory.get().file(fileName.get()).asFile.apply { parentFile.mkdirs() }.writeText(content.get())
@@ -46,6 +48,7 @@ abstract class GenerateLoaderClasses : DefaultTask() {
     @get:OutputDirectory
     abstract val outputDirectory: DirectoryProperty
 
+    /** Remaps each template loader class to its configured package and writes it under [outputDirectory]. */
     @TaskAction
     fun generate() {
         val output = outputDirectory.get().asFile.apply { deleteRecursively(); mkdirs() }
@@ -55,7 +58,7 @@ abstract class GenerateLoaderClasses : DefaultTask() {
             val bytes = GenerateLoaderClasses::class.java.getResourceAsStream("/$from.class")?.use { it.readBytes() }
                 ?: error("The loader $template is missing from the Gradle plugin")
             val writer = ClassWriter(0)
-            ClassReader(bytes).accept(ClassRemapper(writer, SimpleRemapper(mapOf(from to to))), 0)
+            ClassReader(bytes).accept(ClassRemapper(writer, SimpleRemapper(Opcodes.ASM9, from, to)), 0)
             output.resolve("$to.class").apply { parentFile.mkdirs() }.writeBytes(writer.toByteArray())
         }
     }
@@ -77,6 +80,7 @@ abstract class CheckNotPublished : DefaultTask() {
     @get:Input
     abstract val overwrite: Property<Boolean>
 
+    /** Probes the target repository and fails if [coordinates] already exist unless [overwrite] is enabled. */
     @TaskAction
     fun check() {
         val parts = coordinates.get().split(":")

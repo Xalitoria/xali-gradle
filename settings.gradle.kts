@@ -2,6 +2,14 @@
 dependencyResolutionManagement {
     @Suppress("UnstableApiUsage")
     repositories {
+        exclusiveContent {
+            forRepository { maven("https://repo.papermc.io/repository/maven-public/") }
+            filter {
+                includeGroupAndSubgroups("io.papermc")
+                includeGroupAndSubgroups("com.velocitypowered")
+                includeGroupAndSubgroups("dev.folia")
+            }
+        }
         mavenCentral()
         gradlePluginPortal()
         maven("https://repo.papermc.io/repository/maven-public/")
