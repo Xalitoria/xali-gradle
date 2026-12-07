@@ -93,20 +93,23 @@ private val client: HttpClient by lazy {
 private data class CachedStatus(val code: Int, val expiresAt: Long)
 
 private const val HIT_TTL_MS = 30 * 60_000L
-private const val MISS_TTL_MS = 5 * 60_000L
 private val statusCache = ConcurrentHashMap<String, CachedStatus>()
 private val inFlight = ConcurrentHashMap<String, CompletableFuture<Int?>>()
 
 /** The HTTP status of a `HEAD` of [url] (a `GET` where the server does not answer `HEAD`), or `null` when it could not be asked. */
-internal fun headStatus(url: String): Int? {
-    val now = System.currentTimeMillis()
-    statusCache[url]?.let { cached ->
-        if (now < cached.expiresAt) return cached.code
-        statusCache.remove(url, cached)
+internal fun headStatus(url: String, useCache: Boolean = true): Int? {
+    if (useCache) {
+        val now = System.currentTimeMillis()
+        statusCache[url]?.let { cached ->
+            if (now < cached.expiresAt) return cached.code
+            statusCache.remove(url, cached)
+        }
     }
-    val ours = CompletableFuture<Int?>()
-    val existing = inFlight.putIfAbsent(url, ours)
-    if (existing != null) return existing.join()
+    val ours = if (useCache) CompletableFuture<Int?>() else null
+    if (ours != null) {
+        val existing = inFlight.putIfAbsent(url, ours)
+        if (existing != null) return existing.join()
+    }
     val code = try {
         val request = HttpRequest.newBuilder(URI(url)).timeout(Duration.ofSeconds(8)).method("HEAD", HttpRequest.BodyPublishers.noBody())
         var response = client.send(request.build(), HttpResponse.BodyHandlers.discarding())
@@ -121,12 +124,12 @@ internal fun headStatus(url: String): Int? {
         Thread.currentThread().interrupt()
         null
     } finally {
-        inFlight.remove(url, ours)
+        if (ours != null) inFlight.remove(url, ours)
     }
-    if (code != null && (code == 200 || code == 404 || code == 410)) {
-        val ttl = if (code == 200) HIT_TTL_MS else MISS_TTL_MS
-        statusCache[url] = CachedStatus(code, System.currentTimeMillis() + ttl)
+    // Never negatively cache 404/410 across Gradle daemon builds: a publish task in the same daemon turns 404 into 200.
+    if (useCache && code == 200 && !url.endsWith("maven-metadata.xml")) {
+        statusCache[url] = CachedStatus(code, System.currentTimeMillis() + HIT_TTL_MS)
     }
-    ours.complete(code)
+    ours?.complete(code)
     return code
 }

@@ -86,7 +86,7 @@ abstract class CheckNotPublished : DefaultTask() {
         val parts = coordinates.get().split(":")
         val (group, name, version) = parts
         val pom = "${repository.get().trimEnd('/')}/${group.replace('.', '/')}/$name/$version/$name-$version.pom"
-        when (val status = headStatus(pom)) {
+        when (val status = headStatus(pom, useCache = false)) {
             404 -> {}
             200 -> if (overwrite.get()) logger.warn("Overwriting ${coordinates.get()}: servers that downloaded it keep their copy.") else {
                 throw GradleException("${coordinates.get()} is already on ${repository.get()}. Raise the version, or pass -Pxali.overwrite=true to replace it (servers keep what they downloaded).")
