@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "mc.xalitoria"
-version = "0.4.4"
+version = "0.4.5"
 
 dependencies {
     // Renames the loader classes into the plugin's own package.
