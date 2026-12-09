@@ -93,8 +93,9 @@ xalicraft-link = { module = "com.xalitoria:link", version = "0.1.2" }
 xalicraft-database = { module = "com.xalitoria:database", version = "0.2.4" }
 xalicraft-redis = { module = "com.xalitoria:redis", version = "0.1.2" }
 xali-chat-api = { module = "net.xalitoria.chat:api", version = "1.7.0" }
+xali-crates-api = { module = "net.xalitoria.crates:api", version = "0.10.0" }
 xali-friends-api = { module = "net.xalitoria.friends:api", version = "0.7.2" }
-xali-menu-api = { module = "net.xalitoria.menu:api", version = "0.12.1" }
+xali-menu-api = { module = "net.xalitoria.menu:api", version = "0.13.0" }
 xali-playtime-api = { module = "net.xalitoria.playtime:api", version = "0.4.3" }
 xali-redeem-api = { module = "net.xalitoria.redeem:api", version = "0.7.1" }
 xali-refer-api = { module = "net.xalitoria.refer:api", version = "0.7.3" }
