@@ -65,6 +65,12 @@ catalog {
     }
 }
 
+tasks.jar {
+    from("LICENSE") {
+        into("META-INF")
+    }
+}
+
 publishing {
     // `./gradlew publish` uploads the plugins, their markers and the catalog, so a clone of one repository builds with no setup.
     // Nothing runs it by itself. Check first that the version is not on the server yet: a release can be overwritten there, and
@@ -82,6 +88,21 @@ publishing {
         create<MavenPublication>("catalog") {
             artifactId = "xali-catalog"
             from(components["versionCatalog"])
+        }
+        withType<MavenPublication>().configureEach {
+            pom {
+                licenses {
+                    license {
+                        name.set("GNU Lesser General Public License v3.0 or later")
+                        url.set("https://www.gnu.org/licenses/lgpl-3.0.txt")
+                        distribution.set("repo")
+                    }
+                }
+                organization {
+                    name.set("Xalitoria")
+                    url.set("https://xalitoria.com")
+                }
+            }
         }
     }
 }
