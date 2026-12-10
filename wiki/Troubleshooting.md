@@ -28,7 +28,7 @@ Common build, repository, loader, and runtime issues when working with `xali-gra
   }
   ```
 
-- If the missing artifact is `com.discordsrv:discordsrv-api:3.0.0-SNAPSHOT`, no public repository hosts it yet. Build DiscordSRV Ascension locally (`./gradlew :api:publishToMavenLocal`) or run the workspace bootstrap script.
+- If the missing artifact is `com.discordsrv:discordsrv-api:3.0.0-SNAPSHOT`, no public repository hosts it yet. Clone [DiscordSRV/Ascension](https://github.com/DiscordSRV/Ascension) and publish it locally (`./gradlew :api:publishToMavenLocal`).
 
 ---
 
@@ -113,9 +113,9 @@ com.xalitoria:color:0.3.3 is already on https://maven.xali.host/releases. Raise 
 
 ---
 
-## Standalone Module Cannot Find `xali-gradle` or `xali-catalog`
+## Build Cannot Find `xali-gradle` or `xali-catalog`
 
-**Cause**: Outside the `xali` workspace, modules resolve `mc.xalitoria.*` plugins and `mc.xalitoria:xali-catalog` from `mavenLocal()` and `https://maven.xali.host/releases`. If you bumped the version locally before publishing it to `maven.xali.host`, standalone builds cannot find it yet.
+**Cause**: Repositories resolve `mc.xalitoria.*` plugins and `mc.xalitoria:xali-catalog` from `mavenLocal()` and `https://maven.xali.host/releases`. If you bumped the version locally before publishing it to `maven.xali.host`, consumer repositories cannot find it yet.
 
 **Fix**: Publish locally from the `xali-gradle` repository first:
 

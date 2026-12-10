@@ -4,17 +4,15 @@
 
 ## Consuming the Catalog
 
-- **Standalone repository**: declared in `settings.gradle.kts` under `dependencyResolutionManagement.versionCatalogs`:
+Declare `xali-catalog` in `settings.gradle.kts` under `dependencyResolutionManagement.versionCatalogs`:
 
-  ```kotlin
-  versionCatalogs {
-      create("libs") {
-          from("mc.xalitoria:xali-catalog:0.4.5")
-      }
-  }
-  ```
-
-- **Multi-repo workspace**: the root `settings.gradle.kts` reads the file directly with `from(files("xali-gradle/libs.versions.toml"))`, so catalog edits take effect immediately without publishing.
+```kotlin
+versionCatalogs {
+    create("libs") {
+        from("mc.xalitoria:xali-catalog:0.4.5")
+    }
+}
+```
 
 Use entries through the generated `libs` accessor in any `build.gradle.kts`:
 
@@ -87,9 +85,6 @@ All Xali artifacts are published to `https://maven.xali.host/releases` and pinne
 - **Core libraries (`util`)**: `xalicraft-color`, `xalicraft-util-common`, `xalicraft-util-paper`, `xalicraft-util-velocity`, `xalicraft-link`, `xalicraft-database`, `xalicraft-redis`.
 - **Plugin APIs**: `xali-chat-api`, `xali-crates-api`, `xali-friends-api`, `xali-menu-api`, `xali-playtime-api`, `xali-redeem-api`, `xali-refer-api`, `xali-staff-api`.
 
-> [!NOTE]
-> Inside the `xali` workspace (`xali.workspace=true`), `mc.xalitoria.conventions` automatically substitutes these coordinates with the checked-out sibling Gradle projects on compile and test runtime classpaths (`LIVE_MODULES`), so changes in `util` or plugin APIs are immediately visible without publishing.
-
 ## Exact Version Pin Rules
 
 1. **Never use dynamic versions (`+` or `latest.release`)**: dynamic ranges make builds non-reproducible across machines and invalidate Gradle's configuration cache. Every catalog entry must carry an exact version.
@@ -127,4 +122,4 @@ Follow this sequence when releasing a new version of `xali-gradle` and `xali-cat
    user $ ./gradlew publish
    ```
 
-5. **Update standalone consumers**: bump the `useVersion("<version>")` and `from("mc.xalitoria:xali-catalog:<version>")` lines in `settings.gradle.kts` across repositories (or update the shared workspace template and sync).
+5. **Update consumers**: bump the `useVersion("<version>")` and `from("mc.xalitoria:xali-catalog:<version>")` lines in each repository's `settings.gradle.kts`.

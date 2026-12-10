@@ -2,7 +2,7 @@
 
 `xali-gradle` ships two complementary plugins:
 
-1. **`mc.xalitoria.conventions`** — standardizes source directories, Kotlin/Java compiler flags, content-filtered repositories, jar naming, workspace integration, and Maven publishing.
+1. **`mc.xalitoria.conventions`** — standardizes source directories, Kotlin/Java compiler flags, content-filtered repositories, jar naming, and Maven publishing.
 2. **`mc.xalitoria.minecraft`** — provides the `paper { }` and `velocity { }` DSL blocks for plugin descriptors, runtime library loading, and dev servers.
 
 ---
@@ -51,7 +51,7 @@ Gradle queries repositories in declaration order and stops at the first match. T
 
 | Order | Repository | URL | Serves / Filter |
 |---|---|---|---|
-| 1 | `mavenLocal` | Local `~/.m2` | `com.discordsrv` (workspace) or `com.xalitoria`, `net.xalitoria`, `mc.xalitoria`, `com.discordsrv` (standalone) |
+| 1 | `mavenLocal` | Local `~/.m2` | `com.xalitoria`, `net.xalitoria`, `mc.xalitoria`, `com.discordsrv` |
 | 2 | `xalitoria-releases` / `xalitoria-snapshots` | `https://maven.xali.host/{releases,snapshots}` | `com.xalitoria.*`, `net.xalitoria.*`, `mc.xalitoria.*` (releases vs. snapshots only) |
 | 3 | `mavenCentral` | Maven Central | Everything except Xali groups |
 | 4 | `sonatype` | `https://oss.sonatype.org/content/repositories/snapshots` | Snapshots only |
@@ -64,7 +64,6 @@ Gradle queries repositories in declaration order and stops at the first match. T
 | 11 | `HelpChat-snapshots` / `HelpChat-releases` | `https://repo.extendedclip.com/{snapshots,releases}` | `me.clip` (snapshots vs. releases only) |
 | 12 | `dmulloy2` | `https://repo.dmulloy2.net/repository/public/` | `net.dmulloy2`, `com.comphenix.protocol` |
 | 13 | `papermc-releases` / `papermc-public` | `https://repo.papermc.io/repository/maven-{releases,public}` | Everything except Xali groups |
-| 14 | `xali-local-fallback` *(workspace only)* | Local `~/.m2` | `com.xalitoria.*`, `net.xalitoria.*`, `mc.xalitoria.*` (fallback after `maven.xali.host`) |
 
 Additional helpers in `mc.xalitoria.gradle.repo` can be imported in module build scripts when needed:
 
@@ -86,23 +85,22 @@ repositories {
 }
 ```
 
-### Jar Naming, Shadow, and `build/dist` Layout
+### Jar Naming and Shadow
 
 Every jar is named `xali-<module>[-<part>]-<version>[-<classifier>].jar`:
 
 | Project Type | Example Project | Output Jar (`jar` or `shadowJar`) |
 |---|---|---|
-| Standalone module | `:util` | `xali-util-0.1.0.jar` |
-| Platform plugin subproject | `:chat:paper` | `xali-chat-0.7.1-paper.jar` |
-| Non-platform or published subproject | `:chat:api`, `:chat:common`, `:util:paper` | `xali-chat-api-0.7.1.jar`, `xali-util-paper-0.12.0.jar` |
-| Secondary jar task | `sourcesJar` | `xali-chat-api-0.7.1-sources.jar` |
+| Single-project module | `xali-util` | `xali-util-0.1.0.jar` |
+| Platform plugin subproject | `:paper` (in `xali-chat`) | `xali-chat-1.8.0-paper.jar` |
+| Non-platform or published subproject | `:api`, `:common`, `:paper` (published) | `xali-chat-api-1.8.0.jar`, `xali-util-paper-0.12.0.jar` |
+| Secondary jar task | `sourcesJar` | `xali-chat-api-1.8.0-sources.jar` |
 
 Key rules enforced by `mc.xalitoria.conventions`:
 
-- **Published libraries never get a platform classifier**: a project named `paper` or `velocity` that applies `maven-publish` (such as `:util:paper`) is treated as a standard Maven artifact with an empty classifier.
+- **Published libraries never get a platform classifier**: a project named `paper` or `velocity` that applies `maven-publish` (such as `xali-util`'s `:paper` library) is treated as a standard Maven artifact with an empty classifier.
 - **Container projects disable their own `Jar` tasks**: parent projects with child subprojects do not emit empty jars, and their `build`, `check`, and `test` tasks aggregate all child subprojects (mapping `test` to `allTests` for Kotlin Multiplatform children).
 - **Collision guard**: before execution starts, the task graph fails with `Jar tasks write the same file` if two enabled `Jar` tasks resolve to the same output path.
-- **Workspace `build/dist` layout**: when `xali.workspace=true`, jars write to `<root>/build/libs/<module>/`. Every non-metadata jar (excluding `sources`, `javadoc`, and `all-metadata` classifiers) is also copied to `<root>/build/dist/` loose and into `<root>/build/dist/{paper,velocity,api,common}/`, automatically deleting older versions of the same artifact.
 
 ---
 

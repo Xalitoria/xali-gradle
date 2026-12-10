@@ -21,14 +21,14 @@ Every active platform (`paper { }` or `velocity { }`) registers four tasks in th
 ### Running a Dev Server
 
 ```console
-user $ ./gradlew :chat:paper:runServer
-user $ ./gradlew :chat:velocity:runProxy
+user $ ./gradlew :paper:runServer
+user $ ./gradlew :velocity:runProxy
 ```
 
 To rebuild and install the plugin jar into the dev server without restarting it (for example while using hot-swap):
 
 ```console
-user $ ./gradlew :chat:paper:installPlugin
+user $ ./gradlew :paper:installPlugin
 ```
 
 ### `server { }` Configuration
@@ -40,7 +40,7 @@ import mc.xalitoria.gradle.Software
 
 paper {
     server {
-        directory = "run"                  // default: `<project>/run` (or `<root>/run/folia` in workspace)
+        directory = "run"                  // default: `<project>/run`
         software = Software.FOLIA          // Software.PAPER (default) or Software.FOLIA
         memory = "2G"                      // default: 2G (Paper/Folia), 512M (Velocity)
         javaVersion = 25                   // default: 25
@@ -59,8 +59,8 @@ paper {
 
 | `Software` | Version | Build | Notes |
 |---|---|---|---|
-| `Software.PAPER` | `26.2` | `129` | Default for `paper { }` in standalone builds. |
-| `Software.FOLIA` | `26.2` | `7` | Default for workspace shared-server modules. |
+| `Software.PAPER` | `26.2` | `129` | Default for `paper { }`. |
+| `Software.FOLIA` | `26.2` | `7` | Opt-in Folia dev server (`software = Software.FOLIA`). |
 | `Software.VELOCITY` | `4.2.0` | `30` | Always used for `velocity { }`. |
 
 To run a different build, specify all three of `version`, `build`, and `sha256` together (downloaded from `https://fill-data.papermc.io/v1/objects/<sha256>/<software>-<version>-<build>.jar`):
@@ -75,15 +75,6 @@ paper {
     }
 }
 ```
-
-### Shared Workspace Servers
-
-In workspace mode (`xali.workspace=true`), `mc.xalitoria.conventions` automatically points the core plugin modules (`auctions`, `chat`, `crates`, `eco`, `friends`, `menu`, `playtime`, `redeem`, `refer`, `sploit`, `staff`, `tags`) at two shared directories:
-
-- `<root>/run/folia` (`Software.FOLIA`) for Paper/Folia subprojects
-- `<root>/run/velocity` (`Software.VELOCITY`) for Velocity subprojects
-
-Every module installs its own jar into the same `plugins/` directory while preserving other installed plugins. Plugins that require a login to download can be placed in `plugins/` manually.
 
 ### JetBrains Runtime Hot-Swap & Remote Debugging
 
@@ -135,7 +126,7 @@ Publish to the remote repository:
 ```console
 user $ export MAVEN_USER="your-user"
 user $ export MAVEN_TOKEN="your-token"
-user $ ./gradlew :util:color:publish
+user $ ./gradlew :color:publish
 ```
 
 ### Overwrite Protection (`checkNotPublished`)
@@ -151,7 +142,7 @@ For every non-`-SNAPSHOT` version, `mc.xalitoria.conventions` registers a **`che
 To intentionally replace an existing release version, pass `-Pxali.overwrite=true`:
 
 ```console
-user $ ./gradlew :util:color:publish -Pxali.overwrite=true
+user $ ./gradlew :color:publish -Pxali.overwrite=true
 ```
 
 > [!WARNING]
