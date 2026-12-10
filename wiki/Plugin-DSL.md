@@ -288,8 +288,7 @@ class XaliExample(
 
 ### Paper-Only Plugin
 
-**`build.gradle.kts`**:
-
+**File:** `build.gradle.kts`
 ```kotlin
 import mc.xalitoria.gradle.Load
 import mc.xalitoria.gradle.RelativeLoad
@@ -340,8 +339,7 @@ tasks {
 
 ### Velocity-Only Plugin
 
-**`build.gradle.kts`**:
-
+**File:** `build.gradle.kts`
 ```kotlin
 plugins {
     kotlin("jvm")
@@ -391,8 +389,7 @@ tasks {
 
 Declare both platform blocks in the root build script; `paper/` and `velocity/` inherit them automatically.
 
-**`build.gradle.kts`** (root):
-
+**File:** `build.gradle.kts` (root)
 ```kotlin
 import mc.xalitoria.gradle.Load
 import mc.xalitoria.gradle.RelativeLoad
@@ -441,8 +438,7 @@ velocity {
 }
 ```
 
-**`paper/build.gradle.kts`**:
-
+**File:** `paper/build.gradle.kts`
 ```kotlin
 import mc.xalitoria.gradle.sibling
 
@@ -474,8 +470,7 @@ tasks {
 }
 ```
 
-**`velocity/build.gradle.kts`**:
-
+**File:** `velocity/build.gradle.kts`
 ```kotlin
 import mc.xalitoria.gradle.sibling
 

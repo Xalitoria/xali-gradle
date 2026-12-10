@@ -23,15 +23,17 @@
 
 A new Paper plugin needs three Gradle files and a plugin main class.
 
-1. Set the Kotlin version in **`gradle.properties`**:
+1. Set the Kotlin version:
 
+**File:** `gradle.properties`
 ```properties
 kotlin.code.style=official
 kotlin.version=2.4.21
 ```
 
-2. Resolve the plugins and version catalog in **`settings.gradle.kts`**:
+2. Resolve the plugins and version catalog:
 
+**File:** `settings.gradle.kts`
 ```kotlin
 pluginManagement {
     repositories {
@@ -71,8 +73,9 @@ plugins {
 }
 ```
 
-3. Apply the plugins and configure Paper in **`build.gradle.kts`**:
+3. Apply the plugins and configure Paper:
 
+**File:** `build.gradle.kts`
 ```kotlin
 plugins {
     kotlin("jvm")
@@ -110,13 +113,15 @@ user $ ./gradlew runServer
 > [!TIP]
 > See [Installation](Installation#minimum-files-for-a-new-paper-plugin) for the complete file tree, daemon JVM configuration, and starter main class.
 
-## Wiki Index
+## Documentation
 
-- **[Installation](Installation)** — minimum files for a new Paper plugin, `settings.gradle.kts`, `gradle.properties`, Java 25 toolchains, multi-project setup, and local publishing via `publishToMavenLocal`.
-- **[Plugin DSL](Plugin-DSL)** — reference for `mc.xalitoria.conventions` and `mc.xalitoria.minecraft`, `api` vs. `implementation` vs. `compileOnly`, runtime library loaders, and Paper, Velocity, and multi-platform examples.
-- **[Dev Servers and Publishing](Dev-Servers-and-Publishing)** — Paper, Folia, and Velocity dev server tasks, JetBrains Runtime hot-swap and port `5005` debugging, `maven-publish` integration, and `checkNotPublished` overwrite protection.
-- **[Version Catalog](Version-Catalog)** — consuming `mc.xalitoria:xali-catalog` (`libs.*`), catalog groups and bundles, version pin rules, and releasing new catalog versions.
-- **[Troubleshooting](Troubleshooting)** — Problem/Fix reference for `kotlin.version` mismatches, repository misses, `checkNotPublished` failures, runtime loader caches, JVM toolchains, and offline mode.
+| Page | Covers |
+|---|---|
+| [Installation](Installation) | Minimum files for a new Paper plugin, `settings.gradle.kts`, `gradle.properties`, Java 25 toolchains, and `publishToMavenLocal`. |
+| [Plugin DSL](Plugin-DSL) | Reference for `mc.xalitoria.conventions` and `mc.xalitoria.minecraft`, `api` vs. `implementation`, runtime loaders, and Paper/Velocity examples. |
+| [Dev Servers and Publishing](Dev-Servers-and-Publishing) | Paper, Folia, and Velocity dev servers, JetBrains Runtime hot-swap, debugging on port `5005`, and Maven publishing. |
+| [Version Catalog](Version-Catalog) | Consuming `mc.xalitoria:xali-catalog` (`libs.*`), catalog groups and bundles, version pin rules, and releasing updates. |
+| [Troubleshooting](Troubleshooting) | Cause-and-fix recipes for `kotlin.version` mismatches, repository misses, `checkNotPublished`, loader caches, and toolchains. |
 
 ## See Also
 
