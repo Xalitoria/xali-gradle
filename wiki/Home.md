@@ -13,7 +13,7 @@
 
 | Component | Version | Notes |
 |---|---|---|
-| **xali-gradle / xali-catalog** | `0.4.5` | Published to `https://maven.xali.host/releases` under group `mc.xalitoria`. |
+| **xali-gradle / xali-catalog** | `0.4.6` | Published to `https://maven.xali.host/releases` under group `mc.xalitoria`. |
 | **Gradle** | `9.9.2` | Invoked through the repository wrapper (`./gradlew`). |
 | **Java** | `25` | Used for the Gradle daemon, plugin builds, and precompiled loaders (matches Paper 26 and Velocity 4). |
 | **Kotlin** | `2.4.21` | Pinned in `libs.versions.toml` and verified against `kotlin.version` in `gradle.properties`. |
@@ -49,7 +49,7 @@ pluginManagement {
     }
     resolutionStrategy {
         eachPlugin {
-            if (requested.id.id.startsWith("mc.xalitoria.")) useVersion("0.4.5")
+            if (requested.id.id.startsWith("mc.xalitoria.")) useVersion("0.4.6")
         }
     }
 }
@@ -63,7 +63,7 @@ dependencyResolutionManagement {
     }
     versionCatalogs {
         create("libs") {
-            from("mc.xalitoria:xali-catalog:0.4.5")
+            from("mc.xalitoria:xali-catalog:0.4.6")
         }
     }
 }

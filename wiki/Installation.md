@@ -65,7 +65,7 @@ pluginManagement {
     }
     resolutionStrategy {
         eachPlugin {
-            if (requested.id.id.startsWith("mc.xalitoria.")) useVersion("0.4.5")
+            if (requested.id.id.startsWith("mc.xalitoria.")) useVersion("0.4.6")
         }
     }
 }
@@ -79,7 +79,7 @@ dependencyResolutionManagement {
     }
     versionCatalogs {
         create("libs") {
-            from("mc.xalitoria:xali-catalog:0.4.5")
+            from("mc.xalitoria:xali-catalog:0.4.6")
         }
     }
 }

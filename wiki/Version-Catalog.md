@@ -12,7 +12,7 @@ Declare `xali-catalog` in **`settings.gradle.kts`** (see [Installation](Installa
 dependencyResolutionManagement {
     versionCatalogs {
         create("libs") {
-            from("mc.xalitoria:xali-catalog:0.4.5")
+            from("mc.xalitoria:xali-catalog:0.4.6")
         }
     }
 }
@@ -45,7 +45,7 @@ dependencies {
 | `libs.plugins.kotlin.serialization` | `org.jetbrains.kotlin.plugin.serialization` | `2.4.21` |
 | `libs.plugins.kotlin.multiplatform` | `org.jetbrains.kotlin.multiplatform` | `2.4.21` |
 | `libs.plugins.ksp` | `com.google.devtools.ksp` | `2.3.13` |
-| `libs.plugins.minecraft` | `mc.xalitoria.minecraft` | `0.4.5` |
+| `libs.plugins.minecraft` | `mc.xalitoria.minecraft` | `0.4.6` |
 
 ### Kotlin, Serialization, HTTP, and Config
 
