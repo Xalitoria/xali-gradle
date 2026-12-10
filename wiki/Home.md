@@ -128,3 +128,9 @@ user $ ./gradlew runServer
 - [README](https://github.com/Xalitoria/xali-gradle/blob/main/README.md) — architecture overview and source file map.
 - [`build.gradle.kts`](https://github.com/Xalitoria/xali-gradle/blob/main/build.gradle.kts) — plugin declarations and catalog publication setup.
 - [`libs.versions.toml`](https://github.com/Xalitoria/xali-gradle/blob/main/libs.versions.toml) — canonical dependency and plugin pins.
+
+## External Resources
+
+- **GitHub**: [Xalitoria/xali-gradle](https://github.com/Xalitoria/xali-gradle) ([Issues](https://github.com/Xalitoria/xali-gradle/issues), [License](https://github.com/Xalitoria/xali-gradle/blob/main/LICENSE))
+- **Maven Repository**: [maven.xali.host/releases](https://maven.xali.host/releases) (`mc.xalitoria:xali-catalog`, `mc.xalitoria.minecraft`, `mc.xalitoria.conventions`)
+- **Documentation**: [Gradle User Guide](https://docs.gradle.org/current/userguide/userguide.html), [Paper Plugins](https://docs.papermc.io/paper/dev/getting-started/paper-plugins/), [Velocity Plugins](https://docs.papermc.io/velocity/dev/creating-your-first-plugin/)
