@@ -92,7 +92,7 @@ It sets up:
   across machines;
 - `build`, `check` and `test` of a module that holds parts (`chat`) that run the parts' tasks, so `./gradlew :chat:build` builds all of chat
   (a Kotlin Multiplatform part is tested through `allTests`, and a part without the task is skipped);
-- [publishing](#publishing) for a project that applies `maven-publish`;
+- [publishing](#publishing) for a project that applies `maven-publish`, with POM `<licenses>` and `<organization>` metadata and `META-INF/LICENSE` packaged into jars;
 - a check that `kotlin.version` in `gradle.properties` equals `kotlin` in the catalog.
 
 A Kotlin Multiplatform project keeps its own targets and source sets: apply the multiplatform plugin before the conventions.
@@ -448,3 +448,7 @@ publishes. Run one build without `--offline` to fetch a new version.
 - [Gradle: Writing custom plugins](https://docs.gradle.org/current/userguide/custom_plugins.html)
 - [Paper plugin.yml](https://docs.papermc.io/paper/dev/getting-started/paper-plugins/) — the descriptor format
 - [Velocity plugin.json](https://docs.papermc.io/velocity/dev/creating-your-first-plugin) — the proxy's descriptor
+
+## License
+
+Copyright (C) 2026 Xalitoria. Licensed under the **GNU Lesser General Public License v3.0 or later** (`LGPL-3.0-or-later`), see [`LICENSE`](LICENSE).

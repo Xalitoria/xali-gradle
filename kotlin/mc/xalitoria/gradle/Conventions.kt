@@ -266,6 +266,7 @@ class Conventions : Plugin<Project> {
             else -> null
         }
         val part = if (project == module || platform) module.name else "${module.name}-${project.name}"
+        val licenseFile = License.find(project.projectDir, module.projectDir)
 
         project.tasks.withType(Jar::class.java).configureEach { jar ->
             jar.enabled = jar.enabled && !holdsOthers
@@ -273,6 +274,13 @@ class Conventions : Plugin<Project> {
             jar.archiveBaseName.set(PREFIX)
             jar.archiveAppendix.set(part)
             jar.archiveVersion.set(project.provider { project.version.toString() })
+            if (licenseFile != null && (jar.name == "jar" || jar.name == "shadowJar" || jar.name == "sourcesJar")) {
+                jar.from(licenseFile) { spec ->
+                    spec.into("META-INF")
+                    spec.rename { "LICENSE" }
+                    spec.duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+                }
+            }
             val classifier = when {
                 jar.name == "jar" || jar.name == "shadowJar" -> if (platform) project.name else ""
                 else -> jar.name.removeSuffix("Jar").replace(CAMEL_BOUNDARY, "$1-$2").lowercase()
@@ -301,12 +309,32 @@ class Conventions : Plugin<Project> {
      */
     private fun publish(project: Project) {
         if (!project.pluginManager.hasPlugin("maven-publish")) return
+        val workspace = project.rootProject.isWorkspace()
+        val module = if (!workspace) project.rootProject else if (project.parent == project.rootProject) project else project.parent!!
+        val licenseInfo = License.find(project.projectDir, module.projectDir)?.let(License::describe)
         project.extensions.configure(PublishingExtension::class.java) { publishing ->
             if (publishing.publications.isEmpty()) {
                 if (project.extensions.findByType(JavaPluginExtension::class.java) != null) {
                     project.extensions.configure(JavaPluginExtension::class.java) { it.withSourcesJar() }
                 }
                 publishing.publications.create("mavenJava", MavenPublication::class.java) { it.from(project.components.getByName("java")) }
+            }
+            publishing.publications.withType(MavenPublication::class.java).configureEach { publication ->
+                publication.pom { pom ->
+                    if (licenseInfo != null) {
+                        pom.licenses { licenses ->
+                            licenses.license { license ->
+                                license.name.set(licenseInfo.name)
+                                license.url.set(licenseInfo.url)
+                                license.distribution.set("repo")
+                            }
+                        }
+                    }
+                    pom.organization { org ->
+                        org.name.set("Xalitoria")
+                        org.url.set("https://xalitoria.com")
+                    }
+                }
             }
             if (publishing.repositories.findByName(REPOSITORY) != null) return@configure
             val snapshot = project.version.toString().endsWith("-SNAPSHOT")
