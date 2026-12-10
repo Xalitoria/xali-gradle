@@ -1,20 +1,24 @@
 # Version Catalog
 
-`xali-gradle` maintains [`libs.versions.toml`](https://github.com/Xalitoria/xali-gradle/blob/main/libs.versions.toml) as the single source of truth for every dependency, plugin, and bundle version across the Xali ecosystem. It is published alongside the Gradle plugins as **`mc.xalitoria:xali-catalog`**.
+A Gradle version catalog centralizes dependency coordinates and versions in one file so build scripts reference `libs.folia.api` instead of raw `"group:artifact:version"` strings.
+
+`xali-gradle` maintains [`libs.versions.toml`](https://github.com/Xalitoria/xali-gradle/blob/main/libs.versions.toml) and publishes it as **`mc.xalitoria:xali-catalog`**.
 
 ## Consuming the Catalog
 
-Declare `xali-catalog` in `settings.gradle.kts` under `dependencyResolutionManagement.versionCatalogs`:
+Declare `xali-catalog` in **`settings.gradle.kts`** (see [Installation](Installation) for the full file):
 
 ```kotlin
-versionCatalogs {
-    create("libs") {
-        from("mc.xalitoria:xali-catalog:0.4.5")
+dependencyResolutionManagement {
+    versionCatalogs {
+        create("libs") {
+            from("mc.xalitoria:xali-catalog:0.4.5")
+        }
     }
 }
 ```
 
-Use entries through the generated `libs` accessor in any `build.gradle.kts`:
+Reference entries and bundles through `libs` in **`build.gradle.kts`**:
 
 ```kotlin
 plugins {
@@ -60,66 +64,69 @@ dependencies {
 
 ### Adventure (`5.2.0`)
 
-- Individual libraries: `adventure-api`, `adventure-nbt`, `minimessage`, `minimessage-plain`, `minimessage-legacy`, `minimessage-gson` (`5.2.0`), plus `adventure-kotlin` (`adventure-extra-kotlin` `4.26.1`, as there is no 5.x release).
+- Libraries: `adventure-api`, `adventure-nbt`, `minimessage`, `minimessage-plain`, `minimessage-legacy`, `minimessage-gson` (`5.2.0`), plus `adventure-kotlin` (`adventure-extra-kotlin` `4.26.1`; no 5.x release exists).
 - Bundle: **`libs.bundles.adventure`** includes all seven entries.
 
-### Database & Exposed
+### Database and Exposed
 
 - **Exposed (`1.6.1`)**: `exposed-core`, `exposed-dao`, `exposed-jdbc`, `exposed-kotlin-datetime`, `exposed-migration-jdbc`.
   - Bundle: **`libs.bundles.exposed`** includes all five entries.
-- **Connection pool & JDBC drivers**: `hikaricp` (`7.1.0`), `mariadb` (`4.0.0`), `mysql` (`26.10.0`), `sqlite` (`3.54.1.0`).
+- **Connection pool and JDBC drivers**: `hikaricp` (`7.1.0`), `mariadb` (`4.0.0`), `mysql` (`26.10.0`), `sqlite` (`3.54.1.0`).
   - Bundle: **`libs.bundles.database`** includes all four entries.
 
 ### Third-Party Minecraft Plugin APIs
 
-Soft and hard compile-time integrations pinned in the catalog:
+Compile-time hooks for Minecraft plugins:
 
 - **Permissions, Economy, Placeholders**: `luckperms-api`, `vault`, `vaultunlocked`, `placeholderapi`, `essentialsx`, `essentialsx-providers`, `cmi-api`, `plan`.
 - **Packets, Cosmetics, Items, Holograms**: `packetevents`, `protocollib`, `nbtapi`, `nexo`, `itemsadder`, `skinsrestorer`, `headdatabase`, `decentholograms`, `holographicdisplays-api`.
-- **Vanish, Voting, Skyblock, Discord**: `vanish-api` (SuperVanish), `premiumvanish-api`, `nuvotifier-universal`, `nuvotifier-velocity`, `superiorskyblock-api`, `discordsrv` (`3.0.0-SNAPSHOT` — built locally into `~/.m2` since Ascension has no public Maven repo).
+- **Vanish, Voting, Skyblock, Discord**: `vanish-api` (SuperVanish), `premiumvanish-api`, `nuvotifier-universal`, `nuvotifier-velocity`, `superiorskyblock-api`, `discordsrv` (`3.0.0-SNAPSHOT` — built locally into `~/.m2` because Ascension has no public Maven repository).
 
-### Xali Libraries & Plugin APIs
+### Xali Libraries and Plugin APIs
 
-All Xali artifacts are published to `https://maven.xali.host/releases` and pinned in `libs.versions.toml`:
+Published to `https://maven.xali.host/releases` and pinned in `libs.versions.toml`:
 
-- **Core libraries (`util`)**: `xalicraft-color`, `xalicraft-util-common`, `xalicraft-util-paper`, `xalicraft-util-velocity`, `xalicraft-link`, `xalicraft-database`, `xalicraft-redis`.
-- **Plugin APIs**: `xali-chat-api`, `xali-crates-api`, `xali-friends-api`, `xali-menu-api`, `xali-playtime-api`, `xali-redeem-api`, `xali-refer-api`, `xali-staff-api`.
+- **Core libraries**: `xalicraft-color`, `xalicraft-util-common`, `xalicraft-util-paper`, `xalicraft-util-velocity`, `xalicraft-link`, `xalicraft-database`, `xalicraft-redis`.
+- **Plugin APIs**: `xali-chat-api`, `xali-crates-api`, `xali-friends-api`, `xali-menu-api`, `xali-playtime-api`, `xali-redeem-api`, `xali-refer-api`.
 
 ## Exact Version Pin Rules
 
-1. **Never use dynamic versions (`+` or `latest.release`)**: dynamic ranges make builds non-reproducible across machines and invalidate Gradle's configuration cache. Every catalog entry must carry an exact version.
-2. **Keep `kotlin` and `kotlin.version` synchronized**: whenever `kotlin` changes in `libs.versions.toml`, update `kotlin.version` in every repository's `gradle.properties` to match. `mc.xalitoria.conventions` fails the build if they differ.
-3. **Pin stable Paper builds**: `minecraft` tracks Paper's stable `26.x.build.<n>-stable` builds. Pre-release snapshots can pull a mismatched Adventure version that compiles cleanly yet fails at runtime. Folia tracks its own `folia` entry separately.
-4. **Raise Xali library pins only after release**: never bump `xalicraft-*` or `xali-*-api` in `libs.versions.toml` until that version is published on `https://maven.xali.host/releases`, or standalone builds will fail to resolve it.
-5. **No `~/.m2`-only third-party dependencies**: the only intentional local-only exception is `com.discordsrv:discordsrv-api`. Every other dependency must come from a content-filtered public repository configured in `mc.xalitoria.conventions` or the module's own build script.
+1. **No dynamic versions (`+` or `latest.release`)**: dynamic ranges make builds non-reproducible and invalidate Gradle's configuration cache. Every catalog entry specifies an exact version.
+2. **Synchronize `kotlin` and `kotlin.version`**: when `kotlin` changes in `libs.versions.toml`, update `kotlin.version` in `gradle.properties` to match; `mc.xalitoria.conventions` fails the build otherwise.
+3. **Pin stable Paper builds**: `minecraft` tracks Paper's `26.x.build.<n>-stable` builds because pre-release snapshots can pull a mismatched Adventure version that compiles cleanly yet fails at runtime. Folia tracks `folia` separately.
+4. **Raise Xali pins only after publishing**: update `xalicraft-*` or `xali-*-api` in `libs.versions.toml` only after the release is live on `https://maven.xali.host/releases`.
+5. **No `~/.m2`-only third-party dependencies**: the sole local-only exception is `com.discordsrv:discordsrv-api`. All other dependencies must resolve from a content-filtered public repository (see [Plugin DSL](Plugin-DSL#content-filtered-repositories)).
 
 ## Releasing a New Catalog Version
 
-Follow this sequence when releasing a new version of `xali-gradle` and `xali-catalog`:
+1. Update `version` in [`build.gradle.kts`](https://github.com/Xalitoria/xali-gradle/blob/main/build.gradle.kts) and `minecraft = { id = "mc.xalitoria.minecraft", version = "<version>" }` in [`libs.versions.toml`](https://github.com/Xalitoria/xali-gradle/blob/main/libs.versions.toml) to match.
+2. Confirm the version is not yet published (`xali-gradle` does not run `checkNotPublished` on itself):
 
-1. **Bump versions**:
-   - Raise `version` in [`build.gradle.kts`](https://github.com/Xalitoria/xali-gradle/blob/main/build.gradle.kts) (for plugin or catalog releases).
-   - Update `minecraft = { id = "mc.xalitoria.minecraft", version = "<version>" }` in [`libs.versions.toml`](https://github.com/Xalitoria/xali-gradle/blob/main/libs.versions.toml) to match.
-2. **Verify the version is not already published** (remember `xali-gradle` does not run `checkNotPublished` on itself):
+```console
+user $ curl -I https://maven.xali.host/releases/mc/xalitoria/xali-catalog/<version>/xali-catalog-<version>.pom
+```
 
-   ```console
-   user $ curl -I https://maven.xali.host/releases/mc/xalitoria/xali-catalog/<version>/xali-catalog-<version>.pom
-   ```
+Verify the response is `404 Not Found`.
 
-   Confirm the server answers `404 Not Found`.
-3. **Build, test, and install locally**:
+3. Test and install locally:
 
-   ```console
-   user $ cd xali-gradle
-   user $ ./gradlew test publishToMavenLocal
-   ```
+```console
+user $ cd xali-gradle
+user $ ./gradlew test publishToMavenLocal
+```
 
-4. **Publish to `maven.xali.host/releases`** (when ready to release):
+4. Publish to `maven.xali.host/releases`:
 
-   ```console
-   user $ export MAVEN_USER="your-user"
-   user $ export MAVEN_TOKEN="your-token"
-   user $ ./gradlew publish
-   ```
+```console
+user $ export MAVEN_USER="your-user"
+user $ export MAVEN_TOKEN="your-token"
+user $ ./gradlew publish
+```
 
-5. **Update consumers**: bump the `useVersion("<version>")` and `from("mc.xalitoria:xali-catalog:<version>")` lines in each repository's `settings.gradle.kts`.
+5. Bump the version in each consuming repository's **`settings.gradle.kts`**:
+
+```kotlin
+if (requested.id.id.startsWith("mc.xalitoria.")) useVersion("<version>")
+// and
+from("mc.xalitoria:xali-catalog:<version>")
+```

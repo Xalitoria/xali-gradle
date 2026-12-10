@@ -1,27 +1,36 @@
 # xali-gradle
 
-**xali-gradle** provides the shared Gradle build logic for the Xali ecosystem: two Gradle plugins and a centralized version catalog.
+**xali-gradle** provides shared Gradle build logic for Kotlin Minecraft plugins targeting Paper, Folia, and Velocity. It consists of two Gradle plugins and one version catalog:
 
-- **`mc.xalitoria.conventions`** — applies the standard build setup across a module and its subprojects: content-filtered repositories, Java 25 and Kotlin compiler flags, the compact `kotlin/`/`java/`/`resources/` source layout, deterministic jar naming, and Maven publishing with overwrite protection.
-- **`mc.xalitoria.minecraft`** — generates `paper-plugin.yml` and `velocity-plugin.json` descriptors from a pure-Kotlin DSL, builds runtime library loaders (`PaperLoader` and `VelocityLoader`) backed by `loader.json` for `api(...)` dependencies, and registers Paper, Folia, and Velocity dev server tasks.
-- **`mc.xalitoria:xali-catalog`** — publishes [`libs.versions.toml`](https://github.com/Xalitoria/xali-gradle/blob/main/libs.versions.toml) as a Gradle version catalog so every Xali repository pins identical dependency and plugin versions.
+- **`mc.xalitoria.conventions`** — configures a flat `kotlin/`/`java/`/`resources/` source layout, Java 25 and Kotlin compiler flags, content-filtered repositories, consistent jar naming, and Maven publishing with overwrite protection.
+- **`mc.xalitoria.minecraft`** — generates `paper-plugin.yml` and `velocity-plugin.json` from a Kotlin DSL, builds runtime library loaders (`PaperLoader` and `VelocityLoader` backed by `loader.json`) for `api(...)` dependencies, and adds Paper, Folia, and Velocity dev server tasks.
+- **`mc.xalitoria:xali-catalog`** — publishes [`libs.versions.toml`](https://github.com/Xalitoria/xali-gradle/blob/main/libs.versions.toml) as a Gradle version catalog (`libs.*`) so projects share exact dependency and plugin versions.
 
 > [!NOTE]
-> `xali-gradle` targets Paper/Folia and Velocity exclusively. Its DSL is plain Kotlin with no Groovy or legacy `plugin-yml` dependency.
+> `xali-gradle` targets Paper/Folia and Velocity only. Its DSL is pure Kotlin and requires no Groovy or legacy `plugin-yml` plugin.
 
 ## Requirements
 
 | Component | Version | Notes |
 |---|---|---|
 | **xali-gradle / xali-catalog** | `0.4.5` | Published to `https://maven.xali.host/releases` under group `mc.xalitoria`. |
-| **Gradle** | `9.9.2` | Provided by the repository Gradle wrapper (`./gradlew`). |
-| **Java** | `25` | Required for the Gradle daemon JVM, plugin builds, and precompiled loaders (matches Paper 26 and Velocity 4). |
+| **Gradle** | `9.9.2` | Invoked through the repository wrapper (`./gradlew`). |
+| **Java** | `25` | Used for the Gradle daemon, plugin builds, and precompiled loaders (matches Paper 26 and Velocity 4). |
 | **Kotlin** | `2.4.21` | Pinned in `libs.versions.toml` and verified against `kotlin.version` in `gradle.properties`. |
 | **Shadow plugin** | `9.6.1` | Optional (`com.gradleup.shadow`); required when generating runtime library loaders. |
 
 ## Quick Start
 
-In a standalone module's `settings.gradle.kts`, resolve the plugins and version catalog from `https://maven.xali.host/releases` (checking `mavenLocal()` first for local development):
+A new Paper plugin needs three Gradle files and a plugin main class.
+
+1. Set the Kotlin version in **`gradle.properties`**:
+
+```properties
+kotlin.code.style=official
+kotlin.version=2.4.21
+```
+
+2. Resolve the plugins and version catalog in **`settings.gradle.kts`**:
 
 ```kotlin
 pluginManagement {
@@ -56,9 +65,13 @@ dependencyResolutionManagement {
         }
     }
 }
+
+plugins {
+    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+}
 ```
 
-Apply the plugins in `build.gradle.kts`:
+3. Apply the plugins and configure Paper in **`build.gradle.kts`**:
 
 ```kotlin
 plugins {
@@ -68,27 +81,42 @@ plugins {
     alias(libs.plugins.shadow)
 }
 
+version = "0.1.0"
+
 paper {
     name = "XaliExample"
     main = "mc.xalitoria.example.paper.XaliExample"
     apiVersion = "26.3"
     foliaSupported = true
 }
+
+dependencies {
+    api(kotlin("stdlib"))       // Downloaded by the server at startup (not shaded)
+    compileOnly(libs.paper.api) // Provided by the Paper server
+}
+
+tasks {
+    jar { enabled = false }
+    build { dependsOn(shadowJar) }
+}
 ```
 
-Start a local dev server with the plugin installed:
+4. Place `XaliExample.kt` in `kotlin/mc/xalitoria/example/paper/` and start a local dev server:
 
 ```console
 user $ ./gradlew runServer
 ```
 
+> [!TIP]
+> See [Installation](Installation#minimum-files-for-a-new-paper-plugin) for the complete file tree, daemon JVM configuration, and starter main class.
+
 ## Wiki Index
 
-- **[Installation](Installation)** — configuring `settings.gradle.kts`, `gradle.properties`, Gradle daemon JVM toolchains, and local publishing via `publishToMavenLocal`.
-- **[Plugin DSL](Plugin-DSL)** — full reference for `mc.xalitoria.conventions` (source layout, compiler previews, content-filtered repositories, jar naming) and `mc.xalitoria.minecraft` (`paper { }`, `velocity { }`, dependencies, runtime library loaders, and multi-platform examples).
-- **[Dev Servers and Publishing](Dev-Servers-and-Publishing)** — Paper, Folia, and Velocity dev server tasks, JetBrains Runtime hot-swap and port `5005` debugging, plus `maven-publish` integration, credentials, and `checkNotPublished` overwrite guards.
-- **[Version Catalog](Version-Catalog)** — consuming `mc.xalitoria:xali-catalog` (`libs.*`), overview of catalog groups and bundles, exact-pin rules, and releasing new catalog versions.
-- **[Troubleshooting](Troubleshooting)** — diagnosing `kotlin.version` mismatches, content-filtered repository misses, `checkNotPublished` failures, runtime library caches, JVM toolchain issues, and Gradle offline mode.
+- **[Installation](Installation)** — minimum files for a new Paper plugin, `settings.gradle.kts`, `gradle.properties`, Java 25 toolchains, multi-project setup, and local publishing via `publishToMavenLocal`.
+- **[Plugin DSL](Plugin-DSL)** — reference for `mc.xalitoria.conventions` and `mc.xalitoria.minecraft`, `api` vs. `implementation` vs. `compileOnly`, runtime library loaders, and Paper, Velocity, and multi-platform examples.
+- **[Dev Servers and Publishing](Dev-Servers-and-Publishing)** — Paper, Folia, and Velocity dev server tasks, JetBrains Runtime hot-swap and port `5005` debugging, `maven-publish` integration, and `checkNotPublished` overwrite protection.
+- **[Version Catalog](Version-Catalog)** — consuming `mc.xalitoria:xali-catalog` (`libs.*`), catalog groups and bundles, version pin rules, and releasing new catalog versions.
+- **[Troubleshooting](Troubleshooting)** — Problem/Fix reference for `kotlin.version` mismatches, repository misses, `checkNotPublished` failures, runtime loader caches, JVM toolchains, and offline mode.
 
 ## See Also
 
