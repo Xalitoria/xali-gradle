@@ -387,8 +387,8 @@ class Conventions : Plugin<Project> {
         val CAMEL_BOUNDARY = Regex("([a-z])([A-Z])")
         val NON_DIST_CLASSIFIERS = setOf("sources", "javadoc", "all-metadata")
         val SHARED_SERVER_MODULES = setOf(
-            "auctions", "chat", "crates", "eco", "friends", "menu",
-            "playtime", "redeem", "refer", "sploit", "staff", "tags",
+            "anticheat", "auctions", "chat", "crates", "eco", "friends", "menu",
+            "playtime", "redeem", "refer", "staff", "tags",
         )
         val LIVE_MODULES = mapOf(
             "com.xalitoria.util:common" to ":util:common",
@@ -408,7 +408,7 @@ class Conventions : Plugin<Project> {
             "net.xalitoria.refer:api" to ":refer:api",
             "net.xalitoria.staff:api" to ":staff:api",
             "net.xalitoria.tags:api" to ":tags:api",
-            "net.xalitoria.sploit:api" to ":sploit:api",
+            "net.xalitoria.anticheat:api" to ":anticheat:api",
         )
     }
 }
