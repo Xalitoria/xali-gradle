@@ -94,7 +94,7 @@ xalicraft-database = { module = "com.xalitoria:database", version = "0.2.5" }
 xalicraft-redis = { module = "com.xalitoria:redis", version = "0.1.2" }
 xali-chat-api = { module = "net.xalitoria.chat:api", version = "1.8.0" }
 xali-crates-api = { module = "net.xalitoria.crates:api", version = "0.10.1" }
-xali-friends-api = { module = "net.xalitoria.friends:api", version = "0.7.3" }
+xali-friends-api = { module = "net.xalitoria.friends:api", version = "0.8.0" }
 xali-menu-api = { module = "net.xalitoria.menu:api", version = "0.14.0" }
 xali-playtime-api = { module = "net.xalitoria.playtime:api", version = "0.4.3" }
 xali-redeem-api = { module = "net.xalitoria.redeem:api", version = "0.7.2" }
