@@ -70,7 +70,7 @@ cmi-api = { module = "com.github.Zrips:CMI-API", version = "9.8.6.4" }
 essentialsx = { module = "net.essentialsx:EssentialsX", version = "2.21.2" }
 essentialsx-providers = { module = "net.essentialsx:BaseProviders", version = "2.21.2" }
 holographicdisplays-api = { module = "me.filoghost.holographicdisplays:holographicdisplays-api", version = "3.0.5" }
-packetevents = { module = "com.github.retrooper:packetevents-spigot", version = "2.14.0" }
+packetevents = { module = "com.github.retrooper:packetevents-spigot", version = "2.15.0" }
 plan = { module = "com.github.plan-player-analytics:Plan", version = "5.9.3786" }
 placeholderapi = { module = "me.clip:placeholderapi", version = "2.12.3" }
 # What SuperiorSkyblock and its addons compile against; the plugin itself is on the server.
