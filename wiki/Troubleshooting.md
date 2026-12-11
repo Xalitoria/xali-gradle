@@ -1,35 +1,33 @@
 # Troubleshooting
 
-Common build, repository, loader, and dev server errors with `xali-gradle`.
+Common build, repository, loader, and dev server errors with `xali-gradle`, why they happen, and how to fix them.
 
----
+## Build and Repositories
 
-## `kotlin.version` Mismatch
+### `kotlin.version` Mismatch
 
-**Problem**: Build fails with `kotlin.version is ... in gradle.properties but the catalog's kotlin is ...`.
+**Why this happens:** Gradle fails with `kotlin.version is ... in gradle.properties but the catalog's kotlin is ...`. Because `settings.gradle.kts` runs before version catalogs load, it reads the Kotlin plugin version from `gradle.properties`, and `mc.xalitoria.conventions` checks that both files agree.
 
-`settings.gradle.kts` reads the Kotlin plugin version from `gradle.properties` because version catalogs are unavailable during settings evaluation. `mc.xalitoria.conventions` verifies that both versions match.
+**How to fix it:** Update `kotlin.version` to match `kotlin` in `libs.versions.toml` (currently `2.5.0`):
 
-**Fix**: Set `kotlin.version` in **`gradle.properties`** to match `kotlin` in `libs.versions.toml` (currently `2.4.21`):
-
+**File:** `gradle.properties`
 ```properties
-kotlin.version=2.4.21
+kotlin.version=2.5.0
 ```
 
----
+### Dependency Not Found (`Could not find ...`)
 
-## Dependency Not Found (`Could not find ...`)
+**Why this happens:** `mc.xalitoria.conventions` registers only `mavenXalitoria()`, `mavenCentral()`, and Xali `mavenLocal()`, and every repository helper filters which groups it serves (see [Plugin DSL](Plugin-DSL#content-filtered-repositories)). If you forgot a helper or a library's group is outside the filter, Gradle skips that repository.
 
-**Problem**: Gradle fails to resolve a dependency from a known Maven host.
+**How to fix it:** Import the matching helper from `mc.xalitoria.gradle.repo` (such as `mavenPaperMC()`, `mavenHelpChat()`, `mavenNexo()`, or `mavenSpigotMC()`), or add a filtered custom repository:
 
-Repositories added by `mc.xalitoria.conventions` use strict `mavenContent` filters (see [Plugin DSL](Plugin-DSL#content-filtered-repositories)). If a dependency's group is outside those filters or lives on an unregistered repository, Gradle skips it.
-
-**Fix**: Import a built-in helper such as `mavenNexo()` or `mavenSpigotMC()`, or add a filtered repository in **`build.gradle.kts`**:
-
+**File:** `build.gradle.kts`
 ```kotlin
 import mc.xalitoria.gradle.repo.mavenNexo
+import mc.xalitoria.gradle.repo.mavenPaperMC
 
 repositories {
+    mavenPaperMC()
     mavenNexo()
     maven("https://repo.example.com/releases") {
         content { includeGroupAndSubgroups("com.example") }
@@ -37,81 +35,84 @@ repositories {
 }
 ```
 
-For `com.discordsrv:discordsrv-api:3.0.0-SNAPSHOT` (not hosted on a public Maven repository), clone [DiscordSRV/Ascension](https://github.com/DiscordSRV/Ascension) and publish its API locally:
+For `com.discordsrv:discordsrv-api:3.0.0-SNAPSHOT` (not on a public Maven repo yet), add `mavenDiscordSrv()` to `repositories { }`, clone [DiscordSRV/Ascension](https://github.com/DiscordSRV/Ascension), and publish its API locally:
 
-```console
-user $ git clone https://github.com/DiscordSRV/Ascension.git
-user $ cd Ascension
-user $ ./gradlew :api:publishToMavenLocal
+```bash
+git clone https://github.com/DiscordSRV/Ascension.git
+cd Ascension
+./gradlew :api:publishToMavenLocal
 ```
 
----
+### Gradle Offline Mode (`--offline`) Fails After a Fresh Clone
 
-## `checkNotPublished` Fails on Upload
+**Why this happens:** `--offline` tells Gradle not to touch the network. If dependencies or plugin versions have never been downloaded on your machine, the local Gradle cache does not have them yet.
 
-**Problem**: Publishing stops with:
+**How to fix it:** Run one online build first to fill Gradle's cache, then run offline builds afterward:
 
-```text
-com.xalitoria:color:0.3.3 is already on https://maven.xali.host/releases. Raise the version, or pass -Pxali.overwrite=true to replace it (servers keep what they downloaded).
-```
-
-`checkNotPublished` received HTTP `200` from the target POM URL. Overwriting existing releases is blocked by default because servers cache downloaded jars indefinitely.
-
-**Fix**: Raise `version` in **`build.gradle.kts`**:
-
-```kotlin
-version = "0.3.4"
-```
-
-For an emergency overwrite (only when no servers have cached the previous upload):
-
-```console
-user $ ./gradlew publish -Pxali.overwrite=true
+```bash
+./gradlew build
+./gradlew build --offline
 ```
 
 > [!NOTE]
-> If the error reads `Could not tell whether ... is on ...`, verify network connectivity and proxy settings for `https://maven.xali.host/releases`.
+> `loader.json` filters built-in `maven*()` repositories using local `Serves` metadata against the full transitive `api(...)` tree (no network calls), and always includes custom `maven(...)` repositories (since Gradle's `content { ... }` blocks cannot be read back). Online and `--offline` builds therefore produce the exact same `loader.json`.
 
----
+### Build Cannot Find a Local `xali-gradle` or `xali-catalog` Version
 
-## Runtime Library Cache and Loader Problems
+**Why this happens:** Another repository cannot resolve an unreleased version of `xali-gradle` or `xali-catalog` until it is installed into your local Maven cache (`~/.m2`).
+
+**How to fix it:** Publish `xali-gradle` locally first:
+
+```bash
+cd xali-gradle
+./gradlew publishToMavenLocal
+```
+
+## Runtime Library Loaders
 
 ### `NoClassDefFoundError` or `ClassNotFoundException` at Runtime
 
-**Problem**: Classes are missing when the server loads the plugin.
+**Why this happens:** Your plugin tried to use a class that was neither shaded into the jar nor downloaded by a runtime loader. Common causes:
+- External libraries were declared with `implementation(...)` without applying Shadow to bundle them.
+- External libraries were declared with `api(...)` without applying Shadow (so no `PaperLoader` / `VelocityLoader` was generated).
+- `shadowJar { minimize() }` stripped a class that is only loaded by reflection.
 
-This occurs when external libraries are declared with `implementation(...)` without Shadow shading them, or when a sibling project (`sibling("common")`) is declared with `api(...)` (project dependencies are never written to `loader.json`).
+**How to fix it:** Apply Shadow, put local sibling modules under `implementation(...)`, and put external runtime libraries under `api(...)` (see [Plugin DSL](Plugin-DSL#runtime-library-loading)):
 
-**Fix**: Declare sibling projects with `implementation(...)` and external runtime libraries with `api(...)` (with Shadow applied) in **`build.gradle.kts`** (see [Plugin DSL](Plugin-DSL#runtime-library-loading)):
-
+**File:** `build.gradle.kts`
 ```kotlin
+import mc.xalitoria.gradle.sibling
+
+plugins {
+    alias(libs.plugins.shadow)
+}
+
 dependencies {
     implementation(sibling("common")) // Shaded into the jar
-    api(kotlin("stdlib"))             // Downloaded at startup
+    api(kotlin("stdlib"))             // Downloaded at startup by the generated loader
 }
 ```
 
 ### Stale or Corrupted `libraries/` Cache
 
-**Problem**: A server loads an outdated or truncated library jar.
+**Why this happens:** A server cached an outdated or half-downloaded library jar on disk.
 
-**Fix**:
-- **Paper / Folia**: `PaperLoader` delegates to Paper's `MavenLibraryResolver`, which caches jars under `<server>/libraries/`. Remove the affected artifact directory and restart:
+**How to fix it:**
+- **Paper / Folia**: `PaperLoader` uses Paper's `MavenLibraryResolver`, which saves jars in `<server>/libraries/`. Delete the broken artifact folder and restart:
 
-```console
-user $ rm -rf run/libraries/com/xalitoria/<artifact>/<version>
-```
+  ```bash
+  rm -rf run/libraries/com/xalitoria/<artifact>/<version>
+  ```
 
-- **Velocity**: `VelocityLoader` stores jars in `<dataDirectory>/libraries/<group>.<name>-<version>.jar` and verifies every file's SHA-256 against `loader.json` on startup. Missing or mismatched jars are re-downloaded to a `.part` file and moved into place once verified. Check the proxy log for suppressed repository URLs and HTTP status codes if downloads fail.
+- **Velocity**: `VelocityLoader` stores jars in `<dataDirectory>/libraries/<group>.<name>-<version>.jar` and verifies every file's SHA-256 checksum against `loader.json` on startup. Missing or changed jars are re-downloaded to a `.part` file and moved into place once verified. If downloads fail, check the proxy log for repository URLs and HTTP status codes.
 
 ### Velocity Fails With `"Can't create plugin"`
 
-**Problem**: Velocity fails to instantiate the plugin's `main` class.
+**Why this happens:** Velocity expects either an `@Inject` constructor or a generated `VelocityLoader`. Without Shadow and at least one external `api(...)` dependency, `mc.xalitoria.minecraft` skips loader generation.
 
-Velocity requires either an `@Inject` constructor or a generated `VelocityLoader`. Without Shadow or at least one external `api(...)` dependency, no loader is generated.
+**How to fix it:** Apply Shadow and add at least one external runtime dependency with `api(...)`:
 
-**Fix**: Apply Shadow and declare at least one external runtime dependency with `api(...)` in **`build.gradle.kts`**:
-
+**File:** `build.gradle.kts`
 ```kotlin
 plugins {
     alias(libs.plugins.shadow)
@@ -122,47 +123,43 @@ dependencies {
 }
 ```
 
----
-
 ## Toolchain and Gradle Daemon JVM
 
 ### Stale `JAVA_HOME` or Wrong JDK Version
 
-**Problem**: `./gradlew` fails due to a missing or older JDK.
+**Why this happens:** `xali-gradle` requires **Java 25** for the Gradle daemon (`gradle/gradle-daemon-jvm.properties`: `toolchainVersion=25`) and default compilation toolchains. An older JDK or stale `JAVA_HOME` breaks `./gradlew`.
 
-`xali-gradle` requires **Java 25** for both the Gradle daemon (`gradle/gradle-daemon-jvm.properties`: `toolchainVersion=25`) and default compilation toolchains.
+**How to fix it:**
 
-**Fix**:
+1. Enable Foojay so Gradle can download JDK 25 automatically:
 
-1. Enable Foojay in **`settings.gradle.kts`** for automatic JDK 25 downloads:
+   **File:** `settings.gradle.kts`
+   ```kotlin
+   plugins {
+       id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+   }
+   ```
 
-```kotlin
-plugins {
-    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
-}
-```
+2. Point `JAVA_HOME` at JDK 25, or clear a stale `JAVA_HOME` so Gradle reads `gradle/gradle-daemon-jvm.properties`:
 
-2. Point `JAVA_HOME` at JDK 25, or unset a stale `JAVA_HOME` so Gradle reads `gradle/gradle-daemon-jvm.properties`:
+   ```bash
+   unset JAVA_HOME
+   ./gradlew --version
+   ```
 
-```console
-user $ unset JAVA_HOME
-user $ ./gradlew --version
-```
+3. Update `gradle/gradle-daemon-jvm.properties` whenever changing the daemon JVM version:
 
-3. Regenerate `gradle/gradle-daemon-jvm.properties` when changing the daemon JVM version:
-
-```console
-user $ ./gradlew updateDaemonJvm --jvm-version=25
-```
+   ```bash
+   ./gradlew updateDaemonJvm --jvm-version=25
+   ```
 
 ### JetBrains Runtime Unavailable for `runServer`
 
-**Problem**: `runServer` fails to provision a JetBrains Runtime toolchain.
+**Why this happens:** `runServer` enables `hotSwap = true` by default, which requests a Java 25 JetBrains Runtime (`JvmVendorSpec.JETBRAINS`) for DCEVM class reloading.
 
-`runServer` enables `hotSwap = true` by default, requesting `JvmVendorSpec.JETBRAINS` at Java 25 for DCEVM class redefinition.
+**How to fix it:** Run once online with Foojay enabled so Gradle downloads the toolchain, or turn off `hotSwap`:
 
-**Fix**: Run once online with Foojay enabled to download the toolchain, or disable hot-swap in **`build.gradle.kts`**:
-
+**File:** `build.gradle.kts`
 ```kotlin
 paper {
     server {
@@ -171,45 +168,35 @@ paper {
 }
 ```
 
----
+## Publishing and Jar Collisions
 
-## Gradle Offline Mode (`--offline`)
+### `checkNotPublished` Fails on Upload
 
-**Problem**: Offline builds fail after a fresh clone or version bump, or `loader.json` lists extra repositories.
+**Why this happens:** Publishing stops with `... is already on https://maven.xali.host/releases`. `checkNotPublished` got HTTP `200` from the target POM URL and blocked the overwrite because servers keep cached downloads indefinitely.
 
-**Fix**: Run one online build first to populate Gradle's cache before using `--offline`:
+**How to fix it:** Bump `version` before publishing:
 
-```console
-user $ ./gradlew build
-user $ ./gradlew build --offline
+**File:** `build.gradle.kts`
+```kotlin
+version = "0.3.4"
+```
+
+For a rare emergency overwrite (only when no servers have cached the old upload):
+
+```bash
+./gradlew publish -Pxali.overwrite=true
 ```
 
 > [!NOTE]
-> Online builds probe repositories with HTTP `HEAD` (`RepositoryProbe`, cached 30 minutes per daemon for `200` hits; `404`/`410` and `maven-metadata.xml` are never cached) so `loader.json` lists only the repositories hosting resolved `api(...)` libraries. Under `--offline`, probing is skipped and every repository whose content filter matches is written instead. This works at runtime, though release builds should run online to keep `loader.json` minimal.
-
----
-
-## Build Cannot Find `xali-gradle` or `xali-catalog`
-
-**Problem**: Another repository cannot resolve an unreleased local version of `xali-gradle` or `xali-catalog`.
-
-**Fix**: Install `xali-gradle` into `~/.m2` first:
-
-```console
-user $ cd xali-gradle
-user $ ./gradlew publishToMavenLocal
-```
-
----
-
-## Jar Name and Project Coordinate Collisions
+> If the error says `Could not tell whether ... is on ...`, check your internet connection or proxy settings for `https://maven.xali.host/releases`.
 
 ### `Jar tasks write the same file`
 
-**Problem**: Two enabled `Jar` tasks resolve to the same output path (the error lists both task paths).
+**Why this happens:** Two enabled `Jar` tasks (usually plain `jar` and `shadowJar`) are configured to output the exact same filename.
 
-**Fix**: Disable the plain `jar` task in **`build.gradle.kts`** when `shadowJar` is the primary artifact (or assign a distinct classifier):
+**How to fix it:** Disable the plain `jar` task when `shadowJar` is your main plugin jar (or give one task a different classifier):
 
+**File:** `build.gradle.kts`
 ```kotlin
 tasks {
     jar { enabled = false }
@@ -219,10 +206,11 @@ tasks {
 
 ### Two Subprojects Collide as `net.xalitoria:api`
 
-**Problem**: Two subprojects both named `api` share the same `group` and shadow each other on classpaths.
+**Why this happens:** Two subprojects both named `api` share the same `group`, so Gradle treats them as the same artifact and one hides the other.
 
-**Fix**: Assign a unique per-part `group` in the root **`build.gradle.kts`**:
+**How to fix it:** Give each subproject a unique `group` in your root build script:
 
+**File:** `build.gradle.kts`
 ```kotlin
 subprojects {
     group = when (name) {
@@ -234,3 +222,9 @@ subprojects {
     }
 }
 ```
+
+## See Also
+
+- [Installation](Installation) — initial setup, `gradle.properties`, and daemon JVM configuration.
+- [Plugin DSL](Plugin-DSL) — `api` vs. `implementation`, repository filters, and runtime loaders.
+- [Dev Servers and Publishing](Dev-Servers-and-Publishing) — dev server tasks, hot-swap, and Maven publishing.

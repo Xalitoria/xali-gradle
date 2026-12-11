@@ -4,13 +4,13 @@
 
 ## Prerequisites
 
-- **Gradle `9.9.2`** via the repository wrapper (`./gradlew`).
-- **Java `25`** for the Gradle daemon and default compilation toolchain. Pin it in `gradle/gradle-daemon-jvm.properties` (`toolchainVersion=25`) and enable `org.gradle.toolchains.foojay-resolver-convention` for automatic JDK downloads.
-- **Kotlin `2.4.21`** declared in `gradle.properties`.
+- **Gradle `9.9.4`** through the repository wrapper (`./gradlew`).
+- **Java `25`** for the Gradle daemon and default **toolchain** (the JDK version Gradle uses to compile and run builds). Pin it in `gradle/gradle-daemon-jvm.properties` (`toolchainVersion=25`) and enable `org.gradle.toolchains.foojay-resolver-convention` so Gradle downloads JDK 25 automatically when needed.
+- **Kotlin `2.5.0`** set in `gradle.properties`.
 
 ## Minimum Files for a New Paper Plugin
 
-`mc.xalitoria.conventions` uses a flat directory layout (`kotlin/` instead of `src/main/kotlin/`). A minimal Paper plugin requires five files:
+`mc.xalitoria.conventions` uses flat folders (`kotlin/` instead of `src/main/kotlin/`). A starter Paper plugin needs five files:
 
 ```text
 my-plugin/
@@ -24,152 +24,164 @@ my-plugin/
         └── MyPlugin.kt
 ```
 
-1. Pin the Gradle daemon JVM in **`gradle/gradle-daemon-jvm.properties`**:
+1. Pin the Gradle daemon JVM version.
 
-```properties
-toolchainVersion=25
-```
+   **File:** `gradle/gradle-daemon-jvm.properties`
+   ```properties
+   toolchainVersion=25
+   ```
 
-2. Set the Kotlin version and Gradle flags in **`gradle.properties`**. Gradle cannot read version catalogs inside `settings.gradle.kts`, so `kotlin.version` is declared here and checked against `libs.versions.toml` during configuration:
+2. Set the Kotlin version and Gradle speed flags. Gradle cannot read version catalogs inside `settings.gradle.kts`, so `kotlin.version` lives here and gets checked against `libs.versions.toml` when the build runs.
 
-```properties
-kotlin.code.style=official
-kotlin.version=2.4.21
+   **File:** `gradle.properties`
+   ```properties
+   kotlin.code.style=official
+   kotlin.version=2.5.0
 
-org.gradle.configuration-cache=true
-org.gradle.configuration-cache.parallel=true
-org.gradle.parallel=true
-org.gradle.caching=true
-org.gradle.vfs.watch=true
-org.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=1G
-kotlin.parallel.tasks.in.project=true
-```
+   org.gradle.configuration-cache=true
+   org.gradle.configuration-cache.parallel=true
+   org.gradle.parallel=true
+   org.gradle.caching=true
+   org.gradle.vfs.watch=true
+   org.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=1G
+   kotlin.parallel.tasks.in.project=true
+   ```
 
-3. Configure repositories, the version catalog, and Foojay in **`settings.gradle.kts`**. `mavenLocal()` is listed before `maven.xali.host` so local builds take precedence:
+3. Set up repositories, the version catalog, and Foojay. Putting `mavenLocal()` before `maven.xali.host` lets local test builds win over remote releases.
 
-```kotlin
-rootProject.name = "my-plugin"
+   **File:** `settings.gradle.kts`
+   ```kotlin
+   rootProject.name = "my-plugin" // Produces xali-my-plugin-0.1.0.jar (`xali-` is always prepended)
 
-pluginManagement {
-    repositories {
-        mavenLocal { content { includeGroupAndSubgroups("mc.xalitoria") } }
-        maven("https://maven.xali.host/releases") { content { includeGroupAndSubgroups("mc.xalitoria") } }
-        gradlePluginPortal()
-        mavenCentral()
-    }
-    plugins {
-        val kotlinVersion = providers.gradleProperty("kotlin.version").get()
-        kotlin("jvm") version kotlinVersion
-        kotlin("plugin.serialization") version kotlinVersion
-        kotlin("multiplatform") version kotlinVersion
-    }
-    resolutionStrategy {
-        eachPlugin {
-            if (requested.id.id.startsWith("mc.xalitoria.")) useVersion("0.4.6")
-        }
-    }
-}
+   pluginManagement {
+       repositories {
+           mavenLocal { content { includeGroupAndSubgroups("mc.xalitoria") } }
+           maven("https://maven.xali.host/releases") { content { includeGroupAndSubgroups("mc.xalitoria") } }
+           gradlePluginPortal()
+           mavenCentral()
+       }
+       plugins {
+           val kotlinVersion = providers.gradleProperty("kotlin.version").get()
+           kotlin("jvm") version kotlinVersion
+           kotlin("plugin.serialization") version kotlinVersion
+           kotlin("multiplatform") version kotlinVersion
+       }
+       resolutionStrategy {
+           eachPlugin {
+               if (requested.id.id.startsWith("mc.xalitoria.")) useVersion("0.5.0")
+           }
+       }
+   }
 
-dependencyResolutionManagement {
-    @Suppress("UnstableApiUsage")
-    repositories {
-        mavenLocal { content { includeGroupAndSubgroups("mc.xalitoria") } }
-        maven("https://maven.xali.host/releases") { content { includeGroupAndSubgroups("mc.xalitoria") } }
-        mavenCentral()
-    }
-    versionCatalogs {
-        create("libs") {
-            from("mc.xalitoria:xali-catalog:0.4.6")
-        }
-    }
-}
+   dependencyResolutionManagement {
+       @Suppress("UnstableApiUsage")
+       repositories {
+           mavenLocal { content { includeGroupAndSubgroups("mc.xalitoria") } }
+           maven("https://maven.xali.host/releases") { content { includeGroupAndSubgroups("mc.xalitoria") } }
+           mavenCentral()
+       }
+       versionCatalogs {
+           create("libs") {
+               from("mc.xalitoria:xali-catalog:0.5.0")
+           }
+       }
+   }
 
-plugins {
-    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
-}
-```
+   plugins {
+       id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+   }
+   ```
 
-> [!IMPORTANT]
-> Both blocks restrict `mavenLocal()` and `maven.xali.host` to `mc.xalitoria` via `includeGroupAndSubgroups`. Minecraft dependency repositories (PaperMC, CodeMC, JitPack, and others) are registered automatically by `mc.xalitoria.conventions`.
+   > [!IMPORTANT]
+   > Both blocks limit `mavenLocal()` and `maven.xali.host` to `mc.xalitoria` using `includeGroupAndSubgroups`. `mc.xalitoria.conventions` adds `mavenXalitoria()`, `mavenCentral()`, and Xali `mavenLocal()` by default. Import only the extra platform or plugin repositories you need from `mc.xalitoria.gradle.repo` (like `mavenPaperMC()`).
 
-4. Apply the plugins and declare the Paper descriptor in **`build.gradle.kts`**:
+4. Apply the plugins and configure your Paper plugin descriptor.
 
-```kotlin
-plugins {
-    kotlin("jvm")
-    id("mc.xalitoria.conventions")
-    id("mc.xalitoria.minecraft")
-    alias(libs.plugins.shadow)
-}
+   **File:** `build.gradle.kts`
+   ```kotlin
+   import mc.xalitoria.gradle.repo.mavenPaperMC
 
-group = "com.example.myplugin"
-version = "0.1.0"
+   plugins {
+       kotlin("jvm")
+       id("mc.xalitoria.conventions")
+       id("mc.xalitoria.minecraft")
+       alias(libs.plugins.shadow)
+   }
 
-paper {
-    name = "MyPlugin"
-    main = "com.example.myplugin.MyPlugin"
-    apiVersion = "26.3"
-    foliaSupported = true
-}
+   group = "com.example.myplugin"
+   version = "0.1.0"
 
-dependencies {
-    api(kotlin("stdlib"))       // Downloaded by PaperLoader at server startup
-    compileOnly(libs.paper.api) // Provided by the Paper server
-}
+   repositories {
+       mavenPaperMC()
+   }
 
-tasks {
-    jar { enabled = false }
-    shadowJar { minimize() }
-    build { dependsOn(shadowJar) }
-}
-```
+   paper {
+       name = "MyPlugin"
+       main = "com.example.myplugin.MyPlugin"
+       apiVersion = "26.3"
+       foliaSupported = true
+   }
 
-5. Add the entry point in **`kotlin/com/example/myplugin/MyPlugin.kt`**:
+   dependencies {
+       api(kotlin("stdlib"))       // Downloaded by PaperLoader when the server starts
+       compileOnly(libs.paper.api) // Provided by the Paper server
+   }
 
-```kotlin
-package com.example.myplugin
+   tasks {
+       jar { enabled = false }
+       shadowJar { minimize() }
+       build { dependsOn(shadowJar) }
+   }
+   ```
 
-import org.bukkit.plugin.java.JavaPlugin
+5. Create your plugin main class.
 
-class MyPlugin : JavaPlugin() {
-    override fun onEnable() {
-        logger.info("MyPlugin enabled.")
-    }
-}
-```
+   **File:** `kotlin/com/example/myplugin/MyPlugin.kt`
+   ```kotlin
+   package com.example.myplugin
+
+   import org.bukkit.plugin.java.JavaPlugin
+
+   class MyPlugin : JavaPlugin() {
+       override fun onEnable() {
+           logger.info("MyPlugin enabled.")
+       }
+   }
+   ```
 
 6. Build the plugin and start a local Paper dev server:
 
-```console
-user $ ./gradlew runServer
-```
+   ```bash
+   ./gradlew runServer
+   ```
 
 ## Multi-Project Setup
 
-In a multi-project repository (for example `common`, `paper`, and `velocity`), apply Kotlin first, then `mc.xalitoria.conventions` and `mc.xalitoria.minecraft` in the root **`build.gradle.kts`**:
+When your repository has subprojects (such as `common`, `paper`, and `velocity`), apply Kotlin first, then `mc.xalitoria.conventions` and `mc.xalitoria.minecraft` in the root build script:
 
+**File:** `build.gradle.kts`
 ```kotlin
 plugins {
     kotlin("jvm")                          // or kotlin("multiplatform") before conventions
     id("mc.xalitoria.conventions")
     id("mc.xalitoria.minecraft")
-    alias(libs.plugins.shadow) apply false // apply in platform subprojects that shade/load libraries
+    alias(libs.plugins.shadow) apply false // apply inside platform subprojects that build plugin jars
 }
 ```
 
-- `mc.xalitoria.conventions` applies itself automatically to the root project and every child subproject.
-- `mc.xalitoria.minecraft` applies itself automatically to child subprojects named `paper` or `velocity`.
+- `mc.xalitoria.conventions` automatically applies itself to the root project and every child subproject.
+- `mc.xalitoria.minecraft` automatically applies itself to child subprojects named `paper` or `velocity`.
 
 > [!TIP]
-> Import `mc.xalitoria.gradle.sibling` and use `implementation(sibling("common"))` in subproject build scripts to reference sibling projects cleanly regardless of nesting depth.
+> Import `mc.xalitoria.gradle.sibling` and write `implementation(sibling("common"))` in subprojects to depend on a neighboring module without worrying about how deeply it is nested.
 
 ## Publishing Locally (`publishToMavenLocal`)
 
-To test unreleased changes to `xali-gradle` or `libs.versions.toml` from another repository, install them into the local Maven repository (`~/.m2`, or the `localRepository` configured in `~/.m2/settings.xml`):
+To test unpublished edits to `xali-gradle` or `libs.versions.toml` in another repo, install them into your local Maven cache (`~/.m2`, or whatever `localRepository` is set in `~/.m2/settings.xml`):
 
-```console
-user $ cd xali-gradle
-user $ ./gradlew build publishToMavenLocal
+```bash
+cd xali-gradle
+./gradlew build publishToMavenLocal
 ```
 
 This installs:
@@ -178,10 +190,10 @@ This installs:
 - Plugin markers for `mc.xalitoria.conventions` and `mc.xalitoria.minecraft`
 - `mc.xalitoria:xali-catalog:<version>`
 
-Nothing is uploaded to any remote repository. Because `settings.gradle.kts` checks `mavenLocal()` before `maven.xali.host`, local builds take precedence automatically.
+Nothing is uploaded online. Because `settings.gradle.kts` checks `mavenLocal()` before `maven.xali.host`, your local copy takes priority automatically.
 
-## Next Steps
+## See Also
 
-- Configure source layout, repositories, descriptors, and runtime loaders in [Plugin DSL](Plugin-DSL).
-- Run dev servers and publish libraries in [Dev Servers and Publishing](Dev-Servers-and-Publishing).
-- Diagnose JDK or Gradle daemon issues in [Troubleshooting](Troubleshooting#toolchain-and-gradle-daemon-jvm).
+- Learn about source folders, repositories, plugin descriptors, and runtime loaders in [Plugin DSL](Plugin-DSL).
+- Run local test servers and publish libraries in [Dev Servers and Publishing](Dev-Servers-and-Publishing).
+- Fix JDK or Gradle daemon problems in [Troubleshooting](Troubleshooting#toolchain-and-gradle-daemon-jvm).
