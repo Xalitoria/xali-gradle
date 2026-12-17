@@ -63,7 +63,7 @@ dependencies {
 
 ### Kotlin, Serialization, HTTP, and Utilities
 
-- **Gradle build plugins & bytecode**: `kotlin-gradle-plugin` (`2.5.0`), `shadow-gradle-plugin` (`9.6.1`), `asm-commons` (`9.11.1`).
+- **Gradle build plugins and bytecode**: `kotlin-gradle-plugin` (`2.5.0`), `shadow-gradle-plugin` (`9.6.1`), `asm-commons` (`9.11.1`).
 - **Kotlinx**: `kotlinx-coroutines` (`1.11.0`), `kotlinx-serialization` (JSON), `kotlinx-serialization-core`, `kotlinx-serialization-cbor`, `kotlinx-serialization-hocon` (`1.13.0`), `kotlinx-datetime` (`0.8.0-0.6.x-compat`).
 - **Ktor server (`3.6.2`)**: `ktor-server-core`, `ktor-server-cio`, `ktor-server-content-negotiation`, `ktor-serialization-json`.
 - **Jackson (`2.23.0`)**: `jackson-core`, `jackson-kotlin`, `jackson-yaml`.
@@ -75,7 +75,7 @@ dependencies {
 |---|---|---|
 | `libs.paper.api` | `io.papermc.paper:paper-api` | `26.3.build.277-stable` |
 | `libs.folia.api` | `dev.folia:folia-api` | `26.3.build.31-stable` |
-| `libs.velocity.api` | `com.velocitypowered:velocity-api` | `4.3.1` |
+| `libs.velocity.api` | `com.velocitypowered:velocity-api` | `4.4.1` |
 
 ### Adventure (`5.2.0`)
 
@@ -94,7 +94,7 @@ dependencies {
 Compile-time hooks for Minecraft plugins (add as `compileOnly(...)` alongside their repository helper from `mc.xalitoria.gradle.repo`):
 
 - **Permissions, Economy, Placeholders, Analytics**: `luckperms-api` (`5.5`), `vault` (`1.7.1`), `vaultunlocked` (`2.21`), `placeholderapi` (`2.12.3`), `essentialsx` (`2.21.2`), `essentialsx-providers` (`2.21.2`), `cmi-api` (`9.8.6.4`), `plan` (`5.9.3945`).
-- **Packets, Protocol, Bedrock, Regions**: `packetevents` (`2.15.1`), `protocollib` (`5.5.0-SNAPSHOT`), `viaversion-api` (`5.13.0`), `floodgate-api` (`2.2.5-SNAPSHOT`), `geyser-api` (`2.12.2-SNAPSHOT`), `worldguard-bukkit` (`7.0.21`).
+- **Packets, Protocol, Bedrock, Regions**: `packetevents` (`2.15.1`), `protocollib` (`5.5.0-SNAPSHOT`), `viaversion-api` (`5.13.2`), `floodgate-api` (`2.2.5-SNAPSHOT`), `geyser-api` (`2.12.2-SNAPSHOT`), `worldguard-bukkit` (`7.0.21`).
 - **Items, Cosmetics, Holograms**: `nbtapi` (`2.16.2`), `nexo` (`1.31.0`), `itemsadder` (`3.6.1`), `skinsrestorer` (`15.12.6`), `headdatabase` (`1.3.2`), `decentholograms` (`2.10.2`), `holographicdisplays-api` (`3.0.5`).
 - **Vanish, Voting, Skyblock, Discord**: `vanish-api` (`6.2.18-3`, SuperVanish), `premiumvanish-api` (`2.9.18-2`), `nuvotifier-universal` (`2.7.1`), `nuvotifier-velocity` (`2.7.1`), `superiorskyblock-api` (`2026.3`), `discordsrv` (`3.0.0-SNAPSHOT` — built locally into `~/.m2` because DiscordSRV Ascension has no public Maven repo yet).
 

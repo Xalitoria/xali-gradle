@@ -30,7 +30,7 @@ Only `main` gets a `java/` folder (there is no `test-java/`). It also adds `test
 
 Java and Kotlin toolchains default to **Java 25** (`JvmTarget.JVM_25`), and `kotlin.coreLibrariesVersion` matches `kotlin` in `libs.versions.toml`.
 
-If a shared library needs to support an older Java version (like Java 17 for `common`, Java 11 for `util`, or Java 8 for `color`), override the toolchain after applying the plugin:
+If a shared library needs to support an older Java version — such as Java 17 for `common`, Java 11 for most `util` libraries (with Java 8 for `util-color` and Java 17 for `database`/`redis`/`velocity`) — override the toolchain after applying the plugin:
 
 **File:** `build.gradle.kts`
 ```kotlin
@@ -234,7 +234,7 @@ paper {
 
 | Configuration | Shaded in Jar | Downloaded on Startup | Use For |
 |---|---|---|---|
-| **`api(...)`** *(external Maven library)* | No (excluded from `shadowJar`) | **Yes** (via `loader.json`) | External Maven libraries needed at runtime (Kotlin stdlib, coroutines, Kaml, Exposed, XaliUtil). |
+| **`api(...)`** *(external Maven library)* | No (excluded from `shadowJar`) | **Yes** (via `loader.json`) | External Maven libraries needed at runtime (Kotlin stdlib, coroutines, `kaml`, Exposed, XaliUtil). |
 | **`implementation(...)`** | **Yes** (bundled by Shadow) | No | Local sibling modules (`sibling("common")`) or libraries you want packed inside the jar. |
 | **`compileOnly(...)`** | No | No | APIs already provided by the server or another plugin (Paper/Folia/Velocity API, PlaceholderAPI, LuckPerms). |
 
@@ -265,7 +265,8 @@ dependencies {
 When **both** `com.gradleup.shadow` is applied **and** at least one external `api(...)` dependency exists, `mc.xalitoria.minecraft` adds two generated files to your jar:
 
 1. **`loader.json`** (`generateLoaderManifest`):
-   - `repositories`: every HTTP(S) repository declared on the project, its parents, and its subprojects (in order) whose built-in `Serves` metadata matches at least one library in the full transitive `api(...)` dependency closure (not just direct `api(...)` dependencies). Matching uses local metadata only — no network calls — so online and `--offline` builds produce the exact same file. Because `Serves` is internal to the built-in `maven*()` helpers and Gradle does not let plugins read back `content { ... }` blocks, any custom `maven(...)` HTTP(S) repository is **always** written into `loader.json`.
+   - `repositories` (what gets listed): checks every HTTP(S) repository declared on your project, its parent, and its subprojects in order. For built-in `maven*()` helpers, it includes a repo only if that repo serves at least one `api(...)` library or one of the extra libraries those `api(...)` dependencies pull in. This uses local metadata with zero network calls, so online and `--offline` builds always produce the exact same file.
+   - `repositories` (why custom repos are always included): Gradle does not let plugins inspect `content { ... }` filters on custom `maven(...)` blocks, so any custom HTTP(S) `maven(...)` repository you declare is **always** written into `loader.json`.
    - `dependencies`: direct `api(...)` coordinates (`group:name:version`), read by Paper's `MavenLibraryResolver`.
    - `libraries`: full list of direct and pulled-in runtime jars with SHA-256 **checksums** (fingerprints that verify a download was not corrupted or tampered with), read by Velocity because Velocity has no built-in Maven resolver. Left empty (`[]`) for Paper-only plugins.
    - `main`: your Velocity plugin's real main class.
@@ -356,7 +357,8 @@ paper {
     name = "XaliExample"
     main = "mc.xalitoria.example.paper.XaliExample"
     apiVersion = "26.3"
-    author = "audizian"
+    author = "Xalitoria"
+    authors += "audizian"
     load = Load.POSTWORLD
     foliaSupported = true
     serverDependencies {
@@ -410,7 +412,8 @@ velocity {
     name = "XaliExample"
     id = "xaliexample"
     main = "mc.xalitoria.example.velocity.XaliExample"
-    author = "audizian"
+    author = "Xalitoria"
+    authors += "audizian"
     dependencies {
         register("luckperms") { required = false }
     }
@@ -470,7 +473,8 @@ paper {
     name = "XaliExample"
     main = "mc.xalitoria.example.paper.XaliExample"
     apiVersion = "26.3"
-    author = "audizian"
+    author = "Xalitoria"
+    authors += "audizian"
     website = "https://github.com/Xalitoria/xali-example"
     load = Load.POSTWORLD
     foliaSupported = true
@@ -484,7 +488,8 @@ velocity {
     name = "XaliExample"
     id = "xaliexample"
     main = "mc.xalitoria.example.velocity.XaliExample"
-    author = "audizian"
+    author = "Xalitoria"
+    authors += "audizian"
     url = "https://github.com/Xalitoria/xali-example"
     dependencies {
         register("luckperms") { required = false }

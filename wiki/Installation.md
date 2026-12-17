@@ -1,16 +1,16 @@
 # Installation
 
-`xali-gradle` is a standalone Gradle build published to `https://maven.xali.host/releases`. It provides `mc.xalitoria.conventions`, `mc.xalitoria.minecraft`, and the `mc.xalitoria:xali-catalog` version catalog.
+`xali-gradle` is a standalone Gradle build published to `https://maven.xali.host/releases`. It ships two Gradle plugins (`mc.xalitoria.conventions` and `mc.xalitoria.minecraft`) plus the `mc.xalitoria:xali-catalog` **version catalog** (a shared list of pinned library versions).
 
 ## Prerequisites
 
 - **Gradle `9.9.4`** through the repository wrapper (`./gradlew`).
-- **Java `25`** for the Gradle daemon and default **toolchain** (the JDK version Gradle uses to compile and run builds). Pin it in `gradle/gradle-daemon-jvm.properties` (`toolchainVersion=25`) and enable `org.gradle.toolchains.foojay-resolver-convention` so Gradle downloads JDK 25 automatically when needed.
+- **Java `25`** for the Gradle daemon (the background process that runs your builds) and the default **toolchain** (the JDK Gradle uses to compile code). Pin it in `gradle/gradle-daemon-jvm.properties` (`toolchainVersion=25`) and enable `org.gradle.toolchains.foojay-resolver-convention` so Gradle downloads JDK 25 automatically if you do not have it yet.
 - **Kotlin `2.5.0`** set in `gradle.properties`.
 
 ## Minimum Files for a New Paper Plugin
 
-`mc.xalitoria.conventions` uses flat folders (`kotlin/` instead of `src/main/kotlin/`). A starter Paper plugin needs five files:
+`mc.xalitoria.conventions` uses flat folders (`kotlin/` instead of `src/main/kotlin/`). A starter Paper plugin needs five files total: four Gradle files (`gradle/gradle-daemon-jvm.properties`, `gradle.properties`, `settings.gradle.kts`, and `build.gradle.kts`) and one plugin class.
 
 ```text
 my-plugin/
@@ -47,7 +47,7 @@ my-plugin/
    kotlin.parallel.tasks.in.project=true
    ```
 
-3. Set up repositories, the version catalog, and Foojay. Putting `mavenLocal()` before `maven.xali.host` lets local test builds win over remote releases.
+3. Configure **plugin management** (where Gradle downloads build plugins from), **dependency resolution** (where Gradle downloads libraries and the shared version catalog from), and Foojay. Putting `mavenLocal()` before `maven.xali.host` lets your local test builds win over remote releases.
 
    **File:** `settings.gradle.kts`
    ```kotlin
@@ -95,7 +95,7 @@ my-plugin/
    > [!IMPORTANT]
    > Both blocks limit `mavenLocal()` and `maven.xali.host` to `mc.xalitoria` using `includeGroupAndSubgroups`. `mc.xalitoria.conventions` adds `mavenXalitoria()`, `mavenCentral()`, and Xali `mavenLocal()` by default. Import only the extra platform or plugin repositories you need from `mc.xalitoria.gradle.repo` (like `mavenPaperMC()`).
 
-4. Apply the plugins and configure your Paper plugin descriptor.
+4. Apply the plugins and configure your Paper plugin descriptor. The Shadow plugin (`shadowJar`) packs your plugin's own code and local modules into one ready-to-drop jar while keeping `api(...)` libraries outside so Paper downloads them automatically on startup.
 
    **File:** `build.gradle.kts`
    ```kotlin
@@ -118,7 +118,7 @@ my-plugin/
    paper {
        name = "MyPlugin"
        main = "com.example.myplugin.MyPlugin"
-       apiVersion = "26.3"
+       apiVersion = "26.2"
        foliaSupported = true
    }
 
@@ -154,6 +154,9 @@ my-plugin/
    ```bash
    ./gradlew runServer
    ```
+
+   > [!NOTE]
+   > The default `runServer` build is Paper **26.2**. If your plugin sets `apiVersion = "26.3"`, a 26.2 server will reject it — either use `apiVersion = "26.2"` while testing on the default dev server, or pin a 26.3 Paper build in `paper { server { ... } }` (see [Pinned Server Builds](Dev-Servers-and-Publishing#pinned-server-builds)).
 
 ## Multi-Project Setup
 

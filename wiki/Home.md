@@ -1,10 +1,10 @@
 # xali-gradle
 
-**xali-gradle** is a shared Gradle setup for building Kotlin Minecraft plugins on Paper, Folia, and Velocity. Instead of copy-pasting the same build code into every project, you get two Gradle plugins and one shared version list:
+**xali-gradle** is a shared Gradle setup for building Kotlin Minecraft plugins on Paper, Folia, and Velocity. Instead of copying the same build boilerplate into every new plugin, you get two Gradle plugins and one shared version list:
 
-- **`mc.xalitoria.conventions`** — sets up flat `kotlin/`/`java/`/`resources/` folders, Java 25 and Kotlin compiler flags, filtered Maven repositories, clean jar names, and Maven publishing with overwrite protection.
-- **`mc.xalitoria.minecraft`** — writes `paper-plugin.yml` and `velocity-plugin.json` from Kotlin code, builds tiny runtime library loaders (`PaperLoader` and `VelocityLoader` using `loader.json`) for `api(...)` libraries, and adds local Paper, Folia, and Velocity test server tasks.
-- **`mc.xalitoria:xali-catalog`** — publishes [`libs.versions.toml`](https://github.com/Xalitoria/xali-gradle/blob/main/libs.versions.toml) as a Gradle version catalog (`libs.*`) so every project uses the same pinned library versions.
+- **`mc.xalitoria.conventions`** — sets up flat `kotlin/`/`java/`/`resources/` folders, Java 25 and Kotlin compiler flags, filtered Maven repositories, clean jar names, and safe Maven publishing.
+- **`mc.xalitoria.minecraft`** — writes `paper-plugin.yml` and `velocity-plugin.json` from Kotlin code, generates tiny runtime loaders (`PaperLoader` and `VelocityLoader`) so servers auto-download `api(...)` libraries, and adds local test server tasks.
+- **`mc.xalitoria:xali-catalog`** — publishes [`libs.versions.toml`](https://github.com/Xalitoria/xali-gradle/blob/main/libs.versions.toml) as a Gradle **version catalog** (`libs.*`) so every project shares the exact same library versions.
 
 > [!NOTE]
 > `xali-gradle` is built for Paper, Folia, and Velocity. Everything uses Kotlin DSL, so you do not need Groovy or the old `plugin-yml` plugin.
@@ -21,9 +21,14 @@
 
 ## Quick Start
 
-A brand-new Paper plugin needs three Gradle files and one plugin class.
+A brand-new Paper plugin needs five files total: four Gradle files (`gradle/gradle-daemon-jvm.properties`, `gradle.properties`, `settings.gradle.kts`, and `build.gradle.kts`) and one plugin class.
 
-1. Set the Kotlin version.
+1. Pin the Gradle daemon to Java 25 and set the Kotlin version.
+
+   **File:** `gradle/gradle-daemon-jvm.properties`
+   ```properties
+   toolchainVersion=25
+   ```
 
    **File:** `gradle.properties`
    ```properties
@@ -86,6 +91,7 @@ A brand-new Paper plugin needs three Gradle files and one plugin class.
        alias(libs.plugins.shadow)
    }
 
+   group = "mc.xalitoria.example"
    version = "0.1.0"
 
    repositories {
@@ -95,7 +101,7 @@ A brand-new Paper plugin needs three Gradle files and one plugin class.
    paper {
        name = "XaliExample"
        main = "mc.xalitoria.example.paper.XaliExample"
-       apiVersion = "26.3"
+       apiVersion = "26.2"
        foliaSupported = true
    }
 
@@ -116,8 +122,11 @@ A brand-new Paper plugin needs three Gradle files and one plugin class.
    ./gradlew runServer
    ```
 
+> [!NOTE]
+> The built-in `runServer` task defaults to Paper (or Folia) **26.2**. If your plugin sets `apiVersion = "26.3"`, a 26.2 test server will refuse to load it. Either set `apiVersion = "26.2"` while testing on the default dev server, or pin a 26.3 Paper build in `paper { server { version = ...; build = ...; sha256 = ... } }` (see [Pinned Server Builds](Dev-Servers-and-Publishing#pinned-server-builds)).
+
 > [!TIP]
-> See [Installation](Installation#minimum-files-for-a-new-paper-plugin) for the full folder layout, daemon JVM setup, and starter plugin class.
+> See [Installation](Installation#minimum-files-for-a-new-paper-plugin) for the full folder layout and starter plugin class.
 
 ## Documentation
 
@@ -137,6 +146,6 @@ A brand-new Paper plugin needs three Gradle files and one plugin class.
 
 ## External Resources
 
-- **GitHub**: [Xalitoria/xali-gradle](https://github.com/Xalitoria/xali-gradle) ([Issues](https://github.com/Xalitoria/xali-gradle/issues), [License](https://github.com/Xalitoria/xali-gradle/blob/main/LICENSE))
+- **GitHub**: [Xalitoria/xali-gradle](https://github.com/Xalitoria/xali-gradle) ([Issues](https://github.com/Xalitoria/xali-gradle/issues), [License (MPL-2.0)](https://github.com/Xalitoria/xali-gradle/blob/main/LICENSE))
 - **Maven Repository**: [maven.xali.host/releases](https://maven.xali.host/releases) (`mc.xalitoria:xali-catalog`, `mc.xalitoria.minecraft`, `mc.xalitoria.conventions`)
 - **Documentation**: [Gradle User Guide](https://docs.gradle.org/current/userguide/userguide.html), [Paper Plugins](https://docs.papermc.io/paper/dev/getting-started/paper-plugins/), [Velocity Plugins](https://docs.papermc.io/velocity/dev/creating-your-first-plugin/)
