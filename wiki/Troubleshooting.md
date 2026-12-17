@@ -6,7 +6,7 @@ Common build, repository, loader, and dev server errors with `xali-gradle`, why 
 
 ### `kotlin.version` Mismatch
 
-**Why this happens:** Gradle fails with `kotlin.version is ... in gradle.properties but the catalog's kotlin is ...`. Because `settings.gradle.kts` runs before version catalogs load, it reads the Kotlin plugin version from `gradle.properties`, and `mc.xalitoria.conventions` checks that both files agree.
+**Why this happens:** Gradle stops with `kotlin.version is ... in gradle.properties but the catalog's kotlin is ...`. Gradle runs `settings.gradle.kts` before it loads the version catalog, so it reads the Kotlin version from `gradle.properties` first. Later, `mc.xalitoria.conventions` checks that `gradle.properties` matches `libs.versions.toml`.
 
 **How to fix it:** Update `kotlin.version` to match `kotlin` in `libs.versions.toml` (currently `2.5.0`):
 
@@ -55,7 +55,7 @@ cd Ascension
 ```
 
 > [!NOTE]
-> `loader.json` filters built-in `maven*()` repositories using local `Serves` metadata against the full transitive `api(...)` tree (no network calls), and always includes custom `maven(...)` repositories (since Gradle's `content { ... }` blocks cannot be read back). Online and `--offline` builds therefore produce the exact same `loader.json`.
+> `loader.json` decides which built-in `maven*()` repos to include using local metadata (no internet needed) across all `api(...)` libraries and the libraries they depend on. Custom `maven(...)` repos are always included because Gradle hides their `content { ... }` filters from plugins. As a result, online and `--offline` builds always create the exact same `loader.json`.
 
 ### Build Cannot Find a Local `xali-gradle` or `xali-catalog` Version
 
@@ -72,10 +72,10 @@ cd xali-gradle
 
 ### `NoClassDefFoundError` or `ClassNotFoundException` at Runtime
 
-**Why this happens:** Your plugin tried to use a class that was neither shaded into the jar nor downloaded by a runtime loader. Common causes:
-- External libraries were declared with `implementation(...)` without applying Shadow to bundle them.
-- External libraries were declared with `api(...)` without applying Shadow (so no `PaperLoader` / `VelocityLoader` was generated).
-- `shadowJar { minimize() }` stripped a class that is only loaded by reflection.
+**Why this happens:** Your plugin tried to use a class that was neither packed into your **shadow jar** (a single jar containing your plugin plus its bundled dependencies) nor listed for automatic download by the runtime loader. Common causes:
+- External libraries were declared with `implementation(...)`, but Shadow was not applied to pack them in.
+- External libraries were declared with `api(...)`, but Shadow was not applied (so `PaperLoader` / `VelocityLoader` was never generated).
+- `shadowJar { minimize() }` deleted a class that is only loaded dynamically by name (reflection).
 
 **How to fix it:** Apply Shadow, put local sibling modules under `implementation(...)`, and put external runtime libraries under `api(...)` (see [Plugin DSL](Plugin-DSL#runtime-library-loading)):
 

@@ -64,7 +64,11 @@ Verified builds are pinned by SHA-256 checksum inside the `Software` enum:
 | `Software.FOLIA` | `26.2` | `7` | Opt-in Folia server (`software = Software.FOLIA`). |
 | `Software.VELOCITY` | `4.2.0` | `30` | Default for `velocity { }` (stored in the mutable `software` property). |
 
-To test a different build, set `version`, `build`, and `sha256` together (downloaded from `https://fill-data.papermc.io/v1/objects/<sha256>/<software>-<version>-<build>.jar`):
+> [!WARNING]
+> **Match `apiVersion` with your dev server version!**
+> The default `runServer` downloads Paper or Folia **26.2**. If your `paper { }` block sets `apiVersion = "26.3"`, Paper 26.2 will refuse to load your plugin. Either set `apiVersion = "26.2"` while testing against the default dev server, or override `version`, `build`, and `sha256` below to run a 26.3 build.
+
+To test a different build, set `version`, `build`, and `sha256` together — all three are required so Gradle can verify the download (fetched from `https://fill-data.papermc.io/v1/objects/<sha256>/<software>-<version>-<build>.jar`):
 
 **File:** `build.gradle.kts`
 ```kotlin
@@ -112,7 +116,10 @@ plugins {
 ### Automatic Configuration
 
 1. **Default publication and sources jar**: if no custom publication exists, `mc.xalitoria.conventions` enables `java.withSourcesJar()` (`<artifact>-<version>-sources.jar`) and creates a `mavenJava` publication from the `java` component with no platform classifier on the main jar.
-2. **License packaging and POM metadata**: if a `LICENSE` file exists in the subproject or module root, it is automatically copied to `META-INF/LICENSE` inside `jar`, `shadowJar`, and `sourcesJar`. Published POM files also get license metadata automatically (recognizing GNU GPL v3 and LGPL v3 headers) plus organization info (`Xalitoria`, `https://xalitoria.com`).
+2. **License packaging and POM metadata**:
+   - **Bundled license file**: if a `LICENSE` file exists in the subproject or module root, Gradle automatically copies it to `META-INF/LICENSE` inside `jar`, `shadowJar`, and `sourcesJar`.
+   - **Automatic POM metadata**: published POM files detect **MPL-2.0** and **GPL-3.0-or-later** license headers automatically and add the `Xalitoria` (`https://xalitoria.com`) organization block.
+   - **Legacy LGPL v3 support**: if a module still uses LGPL v3, Gradle also recognizes its header and copies a companion GPL v3 file (`COPYING`, `LICENSE.GPL`, or module-root `LICENSE`) to `META-INF/LICENSE.GPL` when present.
 3. **Target repository (`xali`)**:
    - Versions ending in `-SNAPSHOT` publish to `https://maven.xali.host/snapshots`.
    - All other versions publish to `https://maven.xali.host/releases`.
@@ -157,6 +164,8 @@ To bypass the guard on purpose:
 | Target repository | `https://maven.xali.host/snapshots` | `https://maven.xali.host/releases` |
 | `checkNotPublished` guard | Skipped (snapshots change often) | Enforced before upload |
 | Consumer repository filter | Served by `xalitoria-snapshots` | Served by `xalitoria-releases` |
+
+What the last row means for people using your library: projects using `mc.xalitoria.conventions` automatically fetch `-SNAPSHOT` versions from `maven.xali.host/snapshots` and stable versions from `maven.xali.host/releases`. If someone configures Gradle manually without `xali-gradle`, they must add the `/snapshots` repo URL to download `-SNAPSHOT` builds.
 
 > [!NOTE]
 > `xali-gradle` does not apply `mc.xalitoria.conventions` to itself, so its own `publish` task has no `checkNotPublished` check. Verify the remote POM manually before publishing a new version of `xali-gradle` (see [Version Catalog](Version-Catalog#releasing-a-new-catalog-version)).
