@@ -1,11 +1,10 @@
 [versions]
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 shadow = "9.6.1"
-minecraft = "26.3.build.273-stable"
-# Folia publishes no stable build of 26.3 yet; this is the newest of its dev line.
-folia = "26.3.build.6-alpha"
-jackson = "2.22.4"
-ktor = "3.6.1"
+minecraft = "26.3.build.277-stable"
+folia = "26.3.build.31-stable"
+jackson = "2.23.0"
+ktor = "3.6.2"
 exposed = "1.6.1"
 adventure = "5.2.0"
 # adventure-extra-kotlin has no 5.x release.
@@ -20,8 +19,8 @@ shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
-ksp = { id = "com.google.devtools.ksp", version = "2.3.13" }
-minecraft = { id = "mc.xalitoria.minecraft", version = "0.4.6"}
+ksp = { id = "com.google.devtools.ksp", version = "2.3.15" }
+minecraft = { id = "mc.xalitoria.minecraft", version = "0.5.0"}
 
 [libraries]
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
@@ -33,7 +32,7 @@ kotlinx-serialization = { module = "org.jetbrains.kotlinx:kotlinx-serialization-
 kotlinx-serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "serialization" }
 # Estimates how guessable a password is (dictionaries, keyboard patterns, dates, leet); the staff tools use it to refuse an easy one.
 zxcvbn = { module = "com.nulab-inc:zxcvbn", version = "1.9.0" }
-zxing = { module = "com.google.zxing:core", version = "3.5.3" }
+zxing = { module = "com.google.zxing:core", version = "3.5.4" }
 kotlinx-serialization-cbor = { module = "org.jetbrains.kotlinx:kotlinx-serialization-cbor", version.ref = "serialization" }
 # What util 0.5.0 was published with: it was the newest build when its dependencies were `+`.
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version = "0.8.0-0.6.x-compat" }
@@ -44,7 +43,7 @@ ktor-server-cio = { module = "io.ktor:ktor-server-cio-jvm", version.ref = "ktor"
 ktor-server-content-negotiation = { module = "io.ktor:ktor-server-content-negotiation-jvm", version.ref = "ktor" }
 ktor-serialization-json = { module = "io.ktor:ktor-serialization-kotlinx-json-jvm", version.ref = "ktor" }
 
-jedis = { module = "redis.clients:jedis", version = "8.0.2" }
+jedis = { module = "redis.clients:jedis", version = "8.1.0" }
 kaml = { module = "com.charleskorn.kaml:kaml", version = "0.104.0" }
 mixbox = { module = "com.scrtwpns:mixbox", version = "2.0.0" }
 
@@ -54,12 +53,12 @@ jackson-yaml = { module = "com.fasterxml.jackson.dataformat:jackson-dataformat-y
 
 paper-api = { module = "io.papermc.paper:paper-api", version.ref = "minecraft" }
 folia-api = { module = "dev.folia:folia-api", version.ref = "folia" }
-velocity-api = { module = "com.velocitypowered:velocity-api", version = "4.3.1" }
+velocity-api = { module = "com.velocitypowered:velocity-api", version = "4.4.1" }
 
 # DiscordSRV Ascension: no public repository has its API yet. Build it from github.com/DiscordSRV/Ascension (`./gradlew :api:publishToMavenLocal`).
 discordsrv = { module = "com.discordsrv:discordsrv-api", version = "3.0.0-SNAPSHOT" }
 luckperms-api = { module = "net.luckperms:api", version = "5.5" }
-nbtapi = { module = "de.tr7zw:item-nbt-api-plugin", version = "2.16.1" }
+nbtapi = { module = "de.tr7zw:item-nbt-api-plugin", version = "2.16.2" }
 nuvotifier-universal = { module = "com.github.NuVotifier.NuVotifier:nuvotifier-universal", version.ref = "nuvotifier" }
 nuvotifier-velocity = { module = "com.github.NuVotifier.NuVotifier:nuvotifier-velocity", version.ref = "nuvotifier" }
 # A development build on repo.dmulloy2.net (the newest release is 5.4.0).
@@ -69,37 +68,48 @@ decentholograms = { module = "com.github.decentsoftware-eu:decentholograms", ver
 cmi-api = { module = "com.github.Zrips:CMI-API", version = "9.8.6.4" }
 essentialsx = { module = "net.essentialsx:EssentialsX", version = "2.21.2" }
 essentialsx-providers = { module = "net.essentialsx:BaseProviders", version = "2.21.2" }
+floodgate-api = { module = "org.geysermc.floodgate:api", version = "2.2.5-SNAPSHOT" }
+geyser-api = { module = "org.geysermc.geyser:api", version = "2.12.2-SNAPSHOT" }
 holographicdisplays-api = { module = "me.filoghost.holographicdisplays:holographicdisplays-api", version = "3.0.5" }
-packetevents = { module = "com.github.retrooper:packetevents-spigot", version = "2.15.0" }
-plan = { module = "com.github.plan-player-analytics:Plan", version = "5.9.3786" }
+packetevents = { module = "com.github.retrooper:packetevents-spigot", version = "2.15.1" }
+plan = { module = "com.github.plan-player-analytics:Plan", version = "5.9.3945" }
 placeholderapi = { module = "me.clip:placeholderapi", version = "2.12.3" }
+slf4j-api = { module = "org.slf4j:slf4j-api", version = "2.0.20" }
 # What SuperiorSkyblock and its addons compile against; the plugin itself is on the server.
 superiorskyblock-api = { module = "com.bgsoftware:SuperiorSkyblockAPI", version = "2026.3" }
 vanish-api = { module = "com.github.LeonMangler:SuperVanish", version = "6.2.18-3" }
 premiumvanish-api = { module = "com.github.LeonMangler:PremiumVanishAPI", version = "2.9.18-2" }
 vault = { module = "com.github.MilkBowl:VaultAPI", version = "1.7.1" }
-vaultunlocked = { module = "net.milkbowl.vault:VaultUnlockedAPI", version = "2.20" }
+vaultunlocked = { module = "net.milkbowl.vault:VaultUnlockedAPI", version = "2.21" }
+viaversion-api = { module = "com.viaversion:viaversion-api", version = "5.13.2" }
+worldguard-bukkit = { module = "com.sk89q.worldguard:worldguard-bukkit", version = "7.0.21" }
 itemsadder = { module = "com.github.LoneDev6:API-ItemsAdder", version = "3.6.1" }
-nexo = { module = "com.nexomc:nexo", version = "1.29.1" }
+nexo = { module = "com.nexomc:nexo", version = "1.31.0" }
 skinsrestorer = { module = "net.skinsrestorer:skinsrestorer-api", version = "15.12.6" }
 headdatabase = { module = "com.arcaniax:HeadDatabase-API", version = "1.3.2" }
 
 # The Xali libraries, as other modules depend on them. The workspace swaps in the projects (see build.gradle.kts).
-xalicraft-color = { module = "com.xalitoria:color", version = "0.3.3" }
-xalicraft-util-common = { module = "com.xalitoria.util:common", version = "0.12.0" }
-xalicraft-util-paper = { module = "com.xalitoria.util:paper", version = "0.12.0" }
-xalicraft-util-velocity = { module = "com.xalitoria.util:velocity", version = "0.12.0" }
-xalicraft-link = { module = "com.xalitoria:link", version = "0.1.2" }
-xalicraft-database = { module = "com.xalitoria:database", version = "0.2.5" }
-xalicraft-redis = { module = "com.xalitoria:redis", version = "0.1.2" }
-xali-chat-api = { module = "net.xalitoria.chat:api", version = "1.9.0" }
-xali-crates-api = { module = "net.xalitoria.crates:api", version = "0.10.1" }
-xali-friends-api = { module = "net.xalitoria.friends:api", version = "0.8.0" }
-xali-menu-api = { module = "net.xalitoria.menu:api", version = "0.15.0" }
-xali-playtime-api = { module = "net.xalitoria.playtime:api", version = "0.4.3" }
-xali-redeem-api = { module = "net.xalitoria.redeem:api", version = "0.7.2" }
-xali-refer-api = { module = "net.xalitoria.refer:api", version = "0.7.3" }
-xali-staff-api = { module = "net.xalitoria.staff:api", version = "0.3.3" }
+xali-util-common = { module = "com.xalitoria.util:common", version = "0.13.0" }
+xali-util-paper = { module = "com.xalitoria.util:paper", version = "0.13.0" }
+xali-util-velocity = { module = "com.xalitoria.util:velocity", version = "0.13.0" }
+xali-util-color = { module = "com.xalitoria.util:color", version = "0.4.0" }
+xali-util-strings = { module = "com.xalitoria.util:strings", version = "0.1.0" }
+xali-util-database = { module = "com.xalitoria.util:database", version = "0.2.6" }
+xali-util-link = { module = "com.xalitoria.util:link", version = "0.2.0" }
+xali-util-redis = { module = "com.xalitoria.util:redis", version = "0.1.3" }
+
+xali-anticheat-api = { module = "net.xalitoria.anticheat:api", version = "0.2.1" }
+xali-auctions-api = { module = "net.xalitoria.auctions:api", version = "0.3.2" }
+xali-chat-api = { module = "net.xalitoria.chat:api", version = "1.9.1" }
+xali-crates-api = { module = "net.xalitoria.crates:api", version = "0.10.2" }
+xali-eco-api = { module = "net.xalitoria.eco:api", version = "0.5.2" }
+xali-friends-api = { module = "net.xalitoria.friends:api", version = "0.8.1" }
+xali-menu-api = { module = "net.xalitoria.menu:api", version = "0.15.1" }
+xali-playtime-api = { module = "net.xalitoria.playtime:api", version = "0.4.4" }
+xali-redeem-api = { module = "net.xalitoria.redeem:api", version = "0.7.3" }
+xali-refer-api = { module = "net.xalitoria.refer:api", version = "0.7.4" }
+xali-staff-api = { module = "net.xalitoria.staff:api", version = "0.3.4" }
+xali-tags-api = { module = "net.xalitoria.tags:api", version = "0.2.5" }
 
 exposed-core = { module = "org.jetbrains.exposed:exposed-core", version.ref = "exposed" }
 exposed-dao = { module = "org.jetbrains.exposed:exposed-dao", version.ref = "exposed" }
@@ -110,7 +120,7 @@ exposed-migration-jdbc = { module = "org.jetbrains.exposed:exposed-migration-jdb
 hikaricp = { module = "com.zaxxer:HikariCP", version = "7.1.0" }
 mariadb = { module = "org.mariadb.jdbc:mariadb-java-client", version = "4.0.0" }
 mysql = { module = "com.mysql:mysql-connector-j", version = "26.10.0" }
-sqlite = { module = "org.xerial:sqlite-jdbc", version = "3.54.1.0" }
+sqlite = { module = "org.xerial:sqlite-jdbc", version = "3.55.0.0" }
 
 adventure-api = { module = "net.kyori:adventure-api", version.ref = "adventure" }
 adventure-kotlin = { module = "net.kyori:adventure-extra-kotlin", version.ref = "adventure-kotlin" }

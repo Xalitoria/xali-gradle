@@ -1,6 +1,9 @@
 package mc.xalitoria.gradle
 
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /**
  * The newest jar of every part, copied where it is easy to take: `build/dist` of the workspace holds each of them loose, and in the folder of
@@ -21,7 +24,19 @@ internal object Dist {
             folder.listFiles()?.forEach { existing ->
                 if (existing.isFile && existing.name != built.name && older.matches(existing.name)) existing.delete()
             }
-            built.copyTo(folder.resolve(built.name), overwrite = true)
+            val target = folder.resolve(built.name)
+            val temp = File.createTempFile("${built.name}.", ".tmp", folder)
+            try {
+                built.copyTo(temp, overwrite = true)
+                try {
+                    Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                } catch (_: AtomicMoveNotSupportedException) {
+                    Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                }
+            } catch (e: Throwable) {
+                temp.delete()
+                throw e
+            }
         }
     }
 }

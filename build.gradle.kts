@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "mc.xalitoria"
-version = "0.4.6"
+version = "0.5.0"
 
 dependencies {
     // Renames the loader classes into the plugin's own package.
@@ -93,8 +93,8 @@ publishing {
             pom {
                 licenses {
                     license {
-                        name.set("GNU Lesser General Public License v3.0 or later")
-                        url.set("https://www.gnu.org/licenses/lgpl-3.0.txt")
+                        name.set("Mozilla Public License Version 2.0")
+                        url.set("https://mozilla.org/MPL/2.0/")
                         distribution.set("repo")
                     }
                 }

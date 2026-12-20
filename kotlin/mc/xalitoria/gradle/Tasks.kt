@@ -14,6 +14,12 @@ import org.objectweb.asm.ClassWriter
 import org.objectweb.asm.Opcodes
 import org.objectweb.asm.commons.ClassRemapper
 import org.objectweb.asm.commons.SimpleRemapper
+import java.io.IOException
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.time.Duration
 
 /** Writes [content] to [fileName] in [outputDirectory]: a plugin descriptor or `loader.json`. */
 @DisableCachingByDefault(because = "Writes one small file, which is quicker than a cache lookup")
@@ -80,18 +86,39 @@ abstract class CheckNotPublished : DefaultTask() {
     @get:Input
     abstract val overwrite: Property<Boolean>
 
-    /** Probes the target repository and fails if [coordinates] already exist unless [overwrite] is enabled. */
+    /** Checks whether [coordinates] already exist on [repository] and fails unless [overwrite] is enabled. */
     @TaskAction
     fun check() {
-        val parts = coordinates.get().split(":")
-        val (group, name, version) = parts
+        val (group, name, version) = coordinates.get().split(":")
         val pom = "${repository.get().trimEnd('/')}/${group.replace('.', '/')}/$name/$version/$name-$version.pom"
-        when (val status = headStatus(pom, useCache = false)) {
+        when (val status = headStatus(pom)) {
             404 -> {}
-            200 -> if (overwrite.get()) logger.warn("Overwriting ${coordinates.get()}: servers that downloaded it keep their copy.") else {
+            200 -> if (overwrite.get()) {
+                logger.warn("Overwriting ${coordinates.get()}: servers that downloaded it keep their copy.")
+            } else {
                 throw GradleException("${coordinates.get()} is already on ${repository.get()}. Raise the version, or pass -Pxali.overwrite=true to replace it (servers keep what they downloaded).")
             }
             else -> throw GradleException("Could not tell whether ${coordinates.get()} is on ${repository.get()} (${status ?: "no answer"} for $pom).")
+        }
+    }
+
+    private companion object {
+        private val client: HttpClient by lazy {
+            HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(8)).build()
+        }
+
+        private fun headStatus(url: String): Int? = try {
+            val request = HttpRequest.newBuilder(URI(url)).timeout(Duration.ofSeconds(8)).method("HEAD", HttpRequest.BodyPublishers.noBody())
+            var response = client.send(request.build(), HttpResponse.BodyHandlers.discarding())
+            if (response.statusCode() in listOf(405, 501)) {
+                response = client.send(HttpRequest.newBuilder(URI(url)).timeout(Duration.ofSeconds(8)).GET().build(), HttpResponse.BodyHandlers.discarding())
+            }
+            response.statusCode()
+        } catch (_: IOException) {
+            null
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            null
         }
     }
 }

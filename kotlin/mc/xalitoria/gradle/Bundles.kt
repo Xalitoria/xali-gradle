@@ -93,23 +93,15 @@ internal class KmpLayout(private val project: Project, private val target: Strin
  */
 internal class Bundle(val project: Project, val key: String, val kinds: Map<Kind, Declared>, val layout: Layout)
 
-/**
- * The block for [kind] that applies to [project]: its own, or, in a project named after the platform (`paper`,
- * `velocity`), the one its parent module wrote. A platform is in use when its block has a main class.
- */
-private fun declared(project: Project, kind: Kind): Declared? {
-    // A module with a submodule for the platform only describes it; the submodule is the plugin.
-    if (kind.dir in project.childProjects) return null
-    fun of(owner: Project?): Declared? {
-        val extension = owner?.extensions?.findByName(kind.dir) as? PlatformExtension
-        return extension?.takeIf { it.main != null }?.let { Declared(it, owner) }
-    }
-    return of(project) ?: if (project.name == kind.dir) of(project.parent) else null
-}
-
 /** Collects the platform [Bundle]s declared on [project] (or inherited from its parent for `paper`/`velocity` subprojects). */
 internal fun bundles(project: Project): List<Bundle> {
-    val kinds = Kind.entries.mapNotNull { kind -> declared(project, kind)?.let { kind to it } }.toMap()
+    val kinds = Kind.entries.mapNotNull { kind ->
+        // A module with a submodule for the platform only describes it; the submodule is the plugin.
+        if (kind.dir in project.childProjects) return@mapNotNull null
+        fun of(owner: Project?): Declared? =
+            (owner?.extensions?.findByName(kind.dir) as? PlatformExtension)?.takeIf { it.main != null }?.let { Declared(it, owner) }
+        (of(project) ?: if (project.name == kind.dir) of(project.parent) else null)?.let { kind to it }
+    }.toMap()
     if (kinds.isEmpty()) return emptyList()
     if (!project.pluginManager.hasPlugin("org.jetbrains.kotlin.multiplatform")) return listOf(Bundle(project, "", kinds, JvmLayout(project)))
     return kinds.map { (kind, declared) -> Bundle(project, kind.dir, mapOf(kind to declared), KmpLayout(project, kind.dir)) }
