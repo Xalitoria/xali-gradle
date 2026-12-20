@@ -6,7 +6,6 @@ import java.net.URI
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
-import java.security.MessageDigest
 import org.gradle.api.file.RegularFile
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.JavaExec
@@ -83,20 +82,16 @@ private class Pinned(val software: Software, val version: String, val build: Int
     val fileName get() = "${software.id}-$version-$build.jar"
 }
 
-private fun ServerOptions.pinned(): Pinned {
-    val custom = listOf(version, build, sha256)
-    require(custom.all { it == null } || custom.none { it == null }) {
-        "server { }: version, build and sha256 go together; set all three or none"
-    }
-    return if (version == null) Pinned(software, software.version, software.build, software.sha256)
-    else Pinned(software, version!!, build!!, sha256!!)
-}
-
 /** The tasks that install a bundle's plugin on its dev server and run it. */
 internal fun registerServerTasks(bundle: Bundle, kind: Kind, options: ServerOptions, plain: Boolean) {
     val project = bundle.project
     val software = options.software
-    val pinned = options.pinned()
+    val custom = listOf(options.version, options.build, options.sha256)
+    require(custom.all { it == null } || custom.none { it == null }) {
+        "server { }: version, build and sha256 go together; set all three or none"
+    }
+    val pinned = if (options.version == null) Pinned(software, software.version, software.build, software.sha256)
+    else Pinned(software, options.version!!, options.build!!, options.sha256!!)
     val directory = project.file(options.directory ?: "run")
     val shown = project.rootDir.toPath().relativize(directory.toPath()).toString()
     val infix = if (plain) "" else kind.dir.replaceFirstChar(Char::uppercase)
@@ -158,10 +153,9 @@ internal fun registerServerTasks(bundle: Bundle, kind: Kind, options: ServerOpti
             val source = jar.get().asFile
             val target = pluginsDir.apply { mkdirs() }
             val build = VERSIONED.matchEntire(source.name)
-            if (build != null) {
-                target.listFiles { f -> f != source && VERSIONED.matchEntire(f.name)?.groupValues?.drop(1) == build.groupValues.drop(1) }
-                    ?.forEach { old -> old.delete() }
-            }
+            if (build != null) target.listFiles { f ->
+                f.name != source.name && VERSIONED.matchEntire(f.name)?.groupValues?.drop(1) == build.groupValues.drop(1)
+            }?.forEach { old -> old.delete() }
             val temp = File.createTempFile("${source.name}.", ".tmp", target)
             try {
                 source.copyTo(temp, overwrite = true)
@@ -188,9 +182,10 @@ internal fun registerServerTasks(bundle: Bundle, kind: Kind, options: ServerOpti
         it.jvmArgs("-Xmx${options.memory ?: if (software.proxy) "512M" else "2G"}")
         if (hotSwap) {
             it.jvmArgs(
-                "-XX:+AllowEnhancedClassRedefinition", "-Dcom.mojang.eula.agree=true",
+                "-XX:+AllowEnhancedClassRedefinition",
                 "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:${options.debugPort}",
             )
+            if (options.acceptEula) it.jvmArgs("-Dcom.mojang.eula.agree=true")
         }
         it.args(options.arguments ?: if (software.proxy) emptyList() else listOf("--nogui"))
         it.standardInput = System.`in`

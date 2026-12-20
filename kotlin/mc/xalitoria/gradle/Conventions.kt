@@ -1,37 +1,30 @@
 package mc.xalitoria.gradle
 
-import mc.xalitoria.gradle.repo.mavenBgSoftware
-import mc.xalitoria.gradle.repo.mavenCodeMC
-import mc.xalitoria.gradle.repo.mavenCodeMCPublic
-import mc.xalitoria.gradle.repo.mavenEssentialsX
-import mc.xalitoria.gradle.repo.mavenHelpChat
-import mc.xalitoria.gradle.repo.mavenJitpack
-import mc.xalitoria.gradle.repo.mavenPaperMC
-import mc.xalitoria.gradle.repo.mavenSonatype
-import mc.xalitoria.gradle.repo.mavenXalitoria
-import mc.xalitoria.gradle.repo.LOCAL_GROUPS
+import mc.xalitoria.gradle.repo.Serves
 import mc.xalitoria.gradle.repo.XALI_GROUPS
-import mc.xalitoria.gradle.repo.mavenDmulloy2
-import mc.xalitoria.gradle.repo.githubNuVotifier
+import mc.xalitoria.gradle.repo.declare
+import mc.xalitoria.gradle.repo.mavenXalitoria
 import mc.xalitoria.gradle.repo.property
 import org.gradle.api.GradleException
 import org.gradle.api.JavaVersion
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.artifacts.ProjectDependency
 import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.file.DuplicatesStrategy
-import org.gradle.api.publish.maven.tasks.PublishToMavenRepository
-import org.gradle.api.tasks.bundling.AbstractArchiveTask
 import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.api.publish.PublishingExtension
 import org.gradle.api.publish.maven.MavenPublication
+import org.gradle.api.publish.maven.tasks.PublishToMavenRepository
 import org.gradle.api.tasks.SourceSetContainer
+import org.gradle.api.tasks.bundling.AbstractArchiveTask
 import org.gradle.api.tasks.bundling.Jar
 import org.gradle.api.tasks.compile.JavaCompile
 import org.gradle.jvm.toolchain.JavaLanguageVersion
+import org.gradle.language.jvm.tasks.ProcessResources
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import java.util.concurrent.Callable
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
+import java.util.concurrent.Callable
 
 /**
  * The build setup every Xali module shares. Applied to a module's build script, it applies itself to the module and every
@@ -59,46 +52,71 @@ class Conventions : Plugin<Project> {
         project.extensions.extraProperties[APPLIED] = true
 
         project.repositories.apply {
-            // The local Maven repository is whatever is on one machine, so only what has to come from there does: the
-            // Xali libraries of a module built on its own (the workspace builds them from their sources, see the root
-            // build script), and the libraries that no public repository has.
-            mavenLocal { it.content { content ->
-                (if (project.rootProject.isWorkspace()) LOCAL_GROUPS else XALI_GROUPS + LOCAL_GROUPS).forEach(content::includeGroupAndSubgroups)
-            } }
-            // Strictly content-filtered Xali repos come before Central, and Central/PaperMC exclude Xali groups so
+            // Standalone module builds resolve unpublished Xali artifacts from the local Maven repository first.
+            if (!project.rootProject.isWorkspace()) mavenLocal {
+                it.content { content -> XALI_GROUPS.forEach(content::includeGroupAndSubgroups) }
+            }
+            // Strictly content-filtered Xali repos come before Central, and Central excludes Xali groups so
             // Central rate-limits (429) or transient misses never probe public repos for Xali artifacts.
             mavenXalitoria()
-            mavenCentral { it.content { content -> XALI_GROUPS.forEach(content::excludeGroupAndSubgroups) } }
-            mavenSonatype()
-            mavenCodeMC()
-            mavenCodeMCPublic()
-            mavenBgSoftware()
-            mavenEssentialsX()
-            mavenJitpack()
-            githubNuVotifier()
-            mavenHelpChat()
-            mavenDmulloy2()
-            // Unfiltered fallback last, so content-filtered repos never send 404s to PaperMC first.
-            mavenPaperMC()
+            mavenCentral { it.declare(Serves(excludeGroups = XALI_GROUPS)) }
             // A Xali library one version ahead of what maven.xali.host has (not published yet) is found here, once it was put in the local
             // repository with publishToMavenLocal, so the plugins that use it can be built and tested before it is released. Last, so
             // that what is published is always preferred; a module built on its own already looks there first (above).
-            if (project.rootProject.isWorkspace()) {
-                mavenLocal { it.name = "xali-local-fallback"; it.content { content -> XALI_GROUPS.forEach(content::includeGroupAndSubgroups) } }
+            if (project.rootProject.isWorkspace()) mavenLocal {
+                it.name = "xali-local-fallback"
+                it.content { content -> XALI_GROUPS.forEach(content::includeGroupAndSubgroups) }
             }
         }
 
         if (!project.pluginManager.hasPlugin("org.jetbrains.kotlin.multiplatform")) kotlin(project)
-
         if (project.rootProject.isWorkspace()) workspace(project)
 
-        reproducible(project)
-        aggregate(project)
+        // The same sources give the same jar, so the build cache is hit across machines and a rebuilt release differs in nothing.
+        project.tasks.withType(AbstractArchiveTask::class.java).configureEach {
+            it.isPreserveFileTimestamps = false
+            it.isReproducibleFileOrder = true
+        }
+
+        // A module that holds others (`chat` with `chat:paper`) has no sources, so wire its lifecycle tasks to its parts.
+        if (project.childProjects.isNotEmpty()) {
+            for (name in listOf("build", "check", "test")) {
+                project.tasks.matching { it.name == name }.configureEach { task ->
+                    // Returning task paths (rather than Task instances) avoids eager task realization and preserves Configure on Demand.
+                    task.dependsOn(Callable {
+                        project.childProjects.values.mapNotNull { child ->
+                            val taskName = when {
+                                name in child.tasks.names -> name
+                                name == "test" && "allTests" in child.tasks.names -> "allTests"
+                                else -> return@mapNotNull null
+                            }
+                            "${child.path}:$taskName"
+                        }
+                    })
+                }
+            }
+            if ("publishToMavenLocal" !in project.tasks.names) {
+                project.tasks.register("publishToMavenLocal") { task ->
+                    task.group = "publishing"
+                    task.description = "Publishes all publishable subprojects of ${project.path} to the local Maven repository."
+                    task.dependsOn(Callable {
+                        project.childProjects.values
+                            .filter { "publishToMavenLocal" in it.tasks.names }
+                            .map { "${it.path}:publishToMavenLocal" }
+                    })
+                }
+            }
+        }
 
         project.afterEvaluate {
             name(project)
             publish(project)
-            kotlinVersion(project)
+            val declared = project.findProperty("kotlin.version") as? String
+            val catalog = project.extensions.findByType(VersionCatalogsExtension::class.java)?.find("libs")
+                ?.flatMap { it.findVersion("kotlin") }?.map { it.requiredVersion }?.orElse(null)
+            if (declared != null && catalog != null && declared != catalog) {
+                throw GradleException("kotlin.version is $declared in gradle.properties but the catalog's kotlin is $catalog; make them equal.")
+            }
         }
     }
 
@@ -130,53 +148,6 @@ class Conventions : Plugin<Project> {
                     if (root.findProject(path) != null) subs.substitute(subs.module(module)).using(subs.project(path))
                 }
             }
-        }
-    }
-
-    /** The same sources give the same jar, so the build cache is hit across machines and a rebuilt release differs in nothing. */
-    private fun reproducible(project: Project) {
-        project.tasks.withType(AbstractArchiveTask::class.java).configureEach {
-            it.isPreserveFileTimestamps = false
-            it.isReproducibleFileOrder = true
-        }
-    }
-
-    /**
-     * A module that holds others (`chat` with `chat:paper`) has no sources, so its `build`, `check` and `test` do nothing.
-     * Make them run the parts' tasks: `./gradlew :chat:build` builds, and `:chat:test` tests, the whole of chat. A part
-     * that has no such task is left out, and a Kotlin Multiplatform part, which has `allTests` where a JVM one has `test`, is tested through that.
-     */
-    private fun aggregate(project: Project) {
-        if (project.childProjects.isEmpty()) return
-        for (name in listOf("build", "check", "test")) {
-            project.tasks.matching { it.name == name }.configureEach { task ->
-                // Asked when the task graph is built, after every part has applied its plugins.
-                // Returning task paths (rather than Task instances) avoids eager task realization and ensures
-                // Gradle's Configure on Demand evaluates each child's build script before executing its task.
-                task.dependsOn(Callable { project.childProjects.values.mapNotNull { lifecycleTaskPath(it, name) } })
-            }
-        }
-    }
-
-    private fun lifecycleTaskPath(child: Project, name: String): String? {
-        val taskName = when {
-            name in child.tasks.names -> name
-            name == "test" && "allTests" in child.tasks.names -> "allTests"
-            else -> return null
-        }
-        return "${child.path}:$taskName"
-    }
-
-    /**
-     * Every repository names the Kotlin plugin version in `kotlin.version` of its `gradle.properties` (settings cannot read
-     * the catalog), and the catalog names the one the libraries are built with. A difference is a mistake: say so.
-     */
-    private fun kotlinVersion(project: Project) {
-        val declared = project.findProperty("kotlin.version") as? String ?: return
-        val catalog = project.extensions.findByType(VersionCatalogsExtension::class.java)?.find("libs")
-            ?.flatMap { it.findVersion("kotlin") }?.map { it.requiredVersion }?.orElse(null) ?: return
-        if (declared != catalog) {
-            throw GradleException("kotlin.version is $declared in gradle.properties but the catalog's kotlin is $catalog; make them equal.")
         }
     }
 
@@ -213,12 +184,10 @@ class Conventions : Plugin<Project> {
                     project.configurations.any { cfg ->
                         cfg.dependencies.any { it.group == "org.jetbrains.kotlinx" && it.name.startsWith("kotlinx-serialization") }
                     }
-                if (usesSerialization) {
-                    ext.compilerOptions.freeCompilerArgs.addAll(
-                        "-opt-in=kotlinx.serialization.ExperimentalSerializationApi",
-                        "-opt-in=kotlinx.serialization.InternalSerializationApi",
-                    )
-                }
+                if (usesSerialization) ext.compilerOptions.freeCompilerArgs.addAll(
+                    "-opt-in=kotlinx.serialization.ExperimentalSerializationApi",
+                    "-opt-in=kotlinx.serialization.InternalSerializationApi",
+                )
                 project.extensions.findByType(VersionCatalogsExtension::class.java)?.find("libs")
                     ?.flatMap { it.findVersion("kotlin") }
                     ?.ifPresent { ext.coreLibrariesVersion = it.requiredVersion }
@@ -234,7 +203,7 @@ class Conventions : Plugin<Project> {
         }
 
         project.tasks.withType(JavaCompile::class.java).configureEach { it.options.encoding = "UTF-8" }
-        project.tasks.named("processResources") { (it as org.gradle.language.jvm.tasks.ProcessResources).duplicatesStrategy = DuplicatesStrategy.INCLUDE }
+        project.tasks.named("processResources") { (it as ProcessResources).duplicatesStrategy = DuplicatesStrategy.INCLUDE }
     }
 
     /**
@@ -262,11 +231,17 @@ class Conventions : Plugin<Project> {
         val distDirProvider = if (workspace) project.rootProject.layout.buildDirectory.dir("dist") else null
         val distPart = when {
             platform -> project.name
-            project.name in Dist.PARTS -> project.name
+            project.name == "api" -> "api"
+            project.name == "common" && !project.pluginManager.hasPlugin("maven-publish") -> "common"
             else -> null
         }
         val part = if (project == module || platform) module.name else "${module.name}-${project.name}"
         val licenseFile = License.find(project.projectDir, module.projectDir)
+        val companionGplFile = if (licenseFile != null && License.describe(licenseFile) == License.LGPL_3) {
+            License.findCompanionGpl(project.projectDir, module.projectDir)
+        } else {
+            null
+        }
 
         project.tasks.withType(Jar::class.java).configureEach { jar ->
             jar.enabled = jar.enabled && !holdsOthers
@@ -279,6 +254,13 @@ class Conventions : Plugin<Project> {
                     spec.into("META-INF")
                     spec.rename { "LICENSE" }
                     spec.duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+                }
+                if (companionGplFile != null) {
+                    jar.from(companionGplFile) { spec ->
+                        spec.into("META-INF")
+                        spec.rename { "LICENSE.GPL" }
+                        spec.duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+                    }
                 }
             }
             val classifier = when {
@@ -304,7 +286,7 @@ class Conventions : Plugin<Project> {
      * it set up its own, to the `xali` repository: `maven.xali.host/releases`, or `/snapshots` for a `-SNAPSHOT` version.
      * Credentials come from `MAVEN_USER` and `MAVEN_TOKEN`, or the Gradle properties `maven.user` and `maven.token`.
      *
-     * The releases repository accepts overwrites, and servers keep what they downloaded, so publishing a version that is
+     * The release repository accepts rewrites, and servers keep what they downloaded, so publishing a version that is
      * already there is refused (`checkNotPublished`) unless `-Pxali.overwrite=true` says it is meant.
      */
     private fun publish(project: Project) {
@@ -321,13 +303,11 @@ class Conventions : Plugin<Project> {
             }
             publishing.publications.withType(MavenPublication::class.java).configureEach { publication ->
                 publication.pom { pom ->
-                    if (licenseInfo != null) {
-                        pom.licenses { licenses ->
-                            licenses.license { license ->
-                                license.name.set(licenseInfo.name)
-                                license.url.set(licenseInfo.url)
-                                license.distribution.set("repo")
-                            }
+                    if (licenseInfo != null) pom.licenses { licenses ->
+                        licenses.license { license ->
+                            license.name.set(licenseInfo.name)
+                            license.url.set(licenseInfo.url)
+                            license.distribution.set("repo")
                         }
                     }
                     pom.organization { org ->
@@ -368,13 +348,11 @@ class Conventions : Plugin<Project> {
         root.gradle.taskGraph.whenReady { graph ->
             val clashes = graph.allTasks.filterIsInstance<Jar>().filter { it.enabled }
                 .groupBy { it.archiveFile.get().asFile }.filterValues { it.size > 1 }
-            if (clashes.isNotEmpty()) {
-                throw GradleException(
-                    "Jar tasks write the same file:\n" + clashes.entries.joinToString("\n") { (file, tasks) ->
-                        "  ${file.name}: ${tasks.joinToString { it.path }}"
-                    },
-                )
-            }
+            if (clashes.isNotEmpty()) throw GradleException(
+                "Jar tasks write the same file:\n" + clashes.entries.joinToString("\n") { (file, tasks) ->
+                    "  ${file.name}: ${tasks.joinToString { it.path }}"
+                }
+            )
         }
     }
 
@@ -394,13 +372,16 @@ class Conventions : Plugin<Project> {
             "com.xalitoria.util:common" to ":util:common",
             "com.xalitoria.util:paper" to ":util:paper",
             "com.xalitoria.util:velocity" to ":util:velocity",
-            "com.xalitoria:link" to ":util:link",
-            "com.xalitoria:database" to ":util:database",
-            "com.xalitoria:redis" to ":util:redis",
-            "com.xalitoria:color" to ":util:color",
-            "net.xalitoria.chat:api" to ":chat:api",
+            "com.xalitoria.util:link" to ":util:link",
+            "com.xalitoria.util:database" to ":util:database",
+            "com.xalitoria.util:redis" to ":util:redis",
+            "com.xalitoria.util:color" to ":util:color",
+            "com.xalitoria.util:strings" to ":util:strings",
+            "net.xalitoria.anticheat:api" to ":anticheat:api",
             "net.xalitoria.auctions:api" to ":auctions:api",
+            "net.xalitoria.chat:api" to ":chat:api",
             "net.xalitoria.crates:api" to ":crates:api",
+            "net.xalitoria.eco:api" to ":eco:api",
             "net.xalitoria.friends:api" to ":friends:api",
             "net.xalitoria.menu:api" to ":menu:api",
             "net.xalitoria.playtime:api" to ":playtime:api",
@@ -408,7 +389,6 @@ class Conventions : Plugin<Project> {
             "net.xalitoria.refer:api" to ":refer:api",
             "net.xalitoria.staff:api" to ":staff:api",
             "net.xalitoria.tags:api" to ":tags:api",
-            "net.xalitoria.anticheat:api" to ":anticheat:api",
         )
     }
 }
@@ -417,7 +397,11 @@ class Conventions : Plugin<Project> {
 internal fun Project.isWorkspace(): Boolean = (findProperty("xali.workspace") as? String)?.toBoolean() == true
 
 /**
- * The project next to this one with the given name, `sibling("common")` in `chat:paper` being `chat:common` in the
- * workspace and `:common` in the chat repository on its own.
+ * Dependency on the project next to this one with the given [name], `sibling("common")` in `chat:paper` resolving to
+ * `:chat:common` in the workspace and `:common` in the chat repository on its own.
  */
-fun Project.sibling(name: String): Project = parent!!.project(name)
+fun Project.sibling(name: String): ProjectDependency {
+    val parentPath = parent!!.path
+    val path = if (parentPath == ":") ":$name" else "$parentPath:$name"
+    return dependencies.project(path)
+}

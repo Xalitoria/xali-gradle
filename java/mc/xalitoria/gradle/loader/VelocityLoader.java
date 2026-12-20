@@ -90,45 +90,46 @@ public final class VelocityLoader {
                 final String base = entry.getValue().getAsString();
                 repositories.add(base.endsWith("/") ? base : base + "/");
             }
-            final HttpClient http = HttpClient.newBuilder()
+            try (final HttpClient http = HttpClient.newBuilder()
                     .followRedirects(HttpClient.Redirect.NORMAL)
                     .connectTimeout(Duration.ofSeconds(10))
-                    .build();
-            if (missing.size() == 1) {
-                final JsonObject library = missing.get(0);
-                final String coordinates = library.get("coordinates").getAsString();
-                logger.info("Downloading {}", coordinates);
-                download(http, repositories, coordinates.split(":"), library.get("sha256").getAsString(), missingTargets.get(0), digest, buffer);
-            } else {
-                final ExecutorService pool = Executors.newFixedThreadPool(Math.min(4, missing.size()));
-                try {
-                    final List<Future<Void>> futures = new ArrayList<>(missing.size());
-                    for (int i = 0; i < missing.size(); i++) {
-                        final JsonObject library = missing.get(i);
-                        final Path target = missingTargets.get(i);
-                        final String coordinates = library.get("coordinates").getAsString();
-                        final String expected = library.get("sha256").getAsString();
-                        futures.add(pool.submit(() -> {
-                            logger.info("Downloading {}", coordinates);
-                            download(http, repositories, coordinates.split(":"), expected, target, newSha256(), new byte[32_768]);
-                            return null;
-                        }));
-                    }
-                    for (final Future<Void> future : futures) {
-                        try {
-                            future.get();
-                        } catch (final InterruptedException e) {
-                            Thread.currentThread().interrupt();
-                            throw new IOException("Interrupted while downloading plugin libraries", e);
-                        } catch (final ExecutionException e) {
-                            final Throwable cause = e.getCause();
-                            if (cause instanceof IOException io) throw io;
-                            if (cause instanceof RuntimeException rt) throw rt;
-                            throw new IOException("Failed to download plugin library", cause);
+                    .build()) {
+                if (missing.size() == 1) {
+                    final JsonObject library = missing.get(0);
+                    final String coordinates = library.get("coordinates").getAsString();
+                    logger.info("Downloading {}", coordinates);
+                    download(http, repositories, coordinates.split(":"), library.get("sha256").getAsString(), missingTargets.get(0), digest, buffer);
+                } else {
+                    final ExecutorService pool = Executors.newFixedThreadPool(Math.min(4, missing.size()));
+                    try {
+                        final List<Future<Void>> futures = new ArrayList<>(missing.size());
+                        for (int i = 0; i < missing.size(); i++) {
+                            final JsonObject library = missing.get(i);
+                            final Path target = missingTargets.get(i);
+                            final String coordinates = library.get("coordinates").getAsString();
+                            final String expected = library.get("sha256").getAsString();
+                            futures.add(pool.submit(() -> {
+                                logger.info("Downloading {}", coordinates);
+                                download(http, repositories, coordinates.split(":"), expected, target, newSha256(), new byte[32_768]);
+                                return null;
+                            }));
                         }
+                        for (final Future<Void> future : futures) {
+                            try {
+                                future.get();
+                            } catch (final InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                                throw new IOException("Interrupted while downloading plugin libraries", e);
+                            } catch (final ExecutionException e) {
+                                final Throwable cause = e.getCause();
+                                if (cause instanceof IOException io) throw io;
+                                if (cause instanceof RuntimeException rt) throw rt;
+                                throw new IOException("Failed to download plugin library", cause);
+                            }
+                        }
+                    } finally {
+                        pool.shutdownNow();
                     }
-                } finally {
-                    pool.shutdownNow();
                 }
             }
         }

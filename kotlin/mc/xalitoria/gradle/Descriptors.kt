@@ -68,15 +68,13 @@ internal fun velocityDescriptor(extension: VelocityExtension, id: String, name: 
         add("\"name\": ${quote(name)}")
         add("\"version\": ${quote(version)}")
         description?.let { add("\"description\": ${quote(it)}") }
-        extension.url?.let { add("\"url\": ${quote(it)}") }
-        add("\"authors\": [${extension.authors.joinToString(", ", transform = ::quote)}]")
-        add(
-            "\"dependencies\": [${
-                extension.deps.all.entries.joinToString(", ") { (dependency, options) ->
-                    "{\"id\": ${quote(dependency)}, \"optional\": ${!options.required}}"
-                }
-            }]"
-        )
+        (extension.url ?: extension.website)?.let { add("\"url\": ${quote(it)}") }
+        add("\"authors\": [${extension.authors.joinToString(transform = ::quote)}]")
+        add("\"dependencies\": [${
+            extension.deps.all.entries.joinToString { (dependency, options) ->
+                "{\"id\": ${quote(dependency)}, \"optional\": ${!options.required}}"
+            }
+        }]")
         add("\"main\": ${quote(main)}")
     }
     return fields.joinToString(",\n  ", prefix = "{\n  ", postfix = "\n}\n")

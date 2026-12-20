@@ -8,11 +8,14 @@ dependencyResolutionManagement {
                 includeGroupAndSubgroups("io.papermc")
                 includeGroupAndSubgroups("com.velocitypowered")
                 includeGroupAndSubgroups("dev.folia")
+                includeGroupAndSubgroups("com.mojang")
+                includeGroupAndSubgroups("net.md-5")
+                includeGroupAndSubgroups("org.spigotmc")
+                includeGroupAndSubgroups("com.destroystokyo")
             }
         }
         mavenCentral()
         gradlePluginPortal()
-        maven("https://repo.papermc.io/repository/maven-public/")
     }
     // The platform versions the loaders are compiled against are the main build's.
     versionCatalogs {

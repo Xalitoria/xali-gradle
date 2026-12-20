@@ -22,6 +22,17 @@ internal val XALI_GROUPS = listOf("com.xalitoria", "net.xalitoria", "mc.xalitori
 /** Built from source and installed in the local Maven repository: no public repository has it, see the catalog. */
 internal val LOCAL_GROUPS = listOf("com.discordsrv")
 
+/** Groups served by PaperMC's releases and public repositories (Paper, Folia, Velocity, Mojang, BungeeCord, Spigot). */
+internal val PAPERMC_GROUPS = listOf(
+    "io.papermc",
+    "dev.folia",
+    "com.velocitypowered",
+    "com.mojang",
+    "net.md-5",
+    "org.spigotmc",
+    "com.destroystokyo",
+)
+
 /** A Reposilite (or any Maven) repository that takes `MAVEN_USER` and `MAVEN_TOKEN`, or `maven.user` and `maven.token`. */
 fun RepositoryHandler.reposilite(project: Project, url: String) =
     maven(url) {
@@ -33,12 +44,13 @@ fun RepositoryHandler.reposilite(project: Project, url: String) =
 
 /**
  * What a repository is asked for. Gradle applies it (`mavenContent`) but a build cannot read it back, so each repository of
- * this file records it too, and the loader's list of repositories (see `usedRepositories`) leaves out a repository for a
- * library that Gradle would not have asked it for. [groups] include their subgroups, [regex] has to match the whole group,
- * and a repository that names neither serves every group.
+ * this file records it too, and the loader's list of repositories (see `filterRepositories`) leaves out a repository for a
+ * library that Gradle would not have asked it for. [groups] and [excludeGroups] include their subgroups, [regex] has to
+ * match the whole group, and a repository that names neither [groups] nor [regex] serves every non-excluded group.
  */
 internal class Serves(
     val groups: List<String> = emptyList(),
+    val excludeGroups: List<String> = emptyList(),
     val regex: String? = null,
     val releases: Boolean = true,
     val snapshots: Boolean = true,
@@ -47,7 +59,8 @@ internal class Serves(
 
     /** Returns whether this repository's content filter allows [group] at [version]. */
     fun accepts(group: String, version: String): Boolean {
-        if (version.endsWith("-SNAPSHOT")) { if (!snapshots) return false } else if (!releases) return false
+        if (if (version.endsWith("-SNAPSHOT")) !snapshots else !releases) return false
+        if (excludeGroups.any { group == it || group.startsWith("$it.") }) return false
         if (groups.isEmpty() && compiledRegex == null) return true
         return groups.any { group == it || group.startsWith("$it.") } || (compiledRegex != null && compiledRegex.matches(group))
     }
@@ -60,12 +73,13 @@ internal fun MavenArtifactRepository.serves(): Serves? =
     (this as? ExtensionAware)?.extensions?.extraProperties?.takeIf { it.has(SERVES) }?.get(SERVES) as? Serves
 
 /** Restricts the repository to [content], for Gradle and for the loader's list. */
-private fun MavenArtifactRepository.declare(content: Serves) {
+internal fun MavenArtifactRepository.declare(content: Serves) {
     (this as ExtensionAware).extensions.extraProperties.set(SERVES, content)
     mavenContent { descriptor ->
         if (!content.releases) descriptor.snapshotsOnly()
         if (!content.snapshots) descriptor.releasesOnly()
         content.groups.forEach(descriptor::includeGroupAndSubgroups)
+        content.excludeGroups.forEach(descriptor::excludeGroupAndSubgroups)
         content.regex?.let(descriptor::includeGroupByRegex)
     }
 }
@@ -101,16 +115,15 @@ fun RepositoryHandler.mavenSpigotMC() =
         declare(Serves(listOf("org.spigotmc", "net.md-5"), releases = false))
     }
 
-/** PaperMC releases and public group repositories (Paper, Folia, Velocity, and Mojang proxies). */
+/** PaperMC releases and public group repositories (Paper, Folia, Velocity, and Mojang libraries). */
 fun RepositoryHandler.mavenPaperMC() {
     maven("https://repo.papermc.io/repository/maven-releases") {
         name = "papermc-releases"
-        declare(Serves(snapshots = false))
-        content { XALI_GROUPS.forEach(it::excludeGroupAndSubgroups) }
+        declare(Serves(PAPERMC_GROUPS, snapshots = false))
     }
     maven("https://repo.papermc.io/repository/maven-public") {
         name = "papermc-public"
-        content { XALI_GROUPS.forEach(it::excludeGroupAndSubgroups) }
+        declare(Serves(PAPERMC_GROUPS))
     }
 }
 
@@ -186,6 +199,34 @@ fun RepositoryHandler.mavenNexo() =
     maven("https://repo.nexomc.com/releases") {
         name = "nexo-releases"
         declare(Serves(listOf("com.nexomc", "team.unnamed"), snapshots = false))
+    }
+
+/** OpenCollab repository for Geyser, Floodgate, and CloudburstMC artifacts. */
+fun RepositoryHandler.mavenOpenCollab() =
+    maven("https://repo.opencollab.dev/main/") {
+        name = "OpenCollab"
+        declare(Serves(listOf("org.geysermc", "org.cloudburstmc")))
+    }
+
+/** EngineHub repository for WorldEdit and WorldGuard artifacts. */
+fun RepositoryHandler.mavenEngineHub() =
+    maven("https://maven.enginehub.org/repo/") {
+        name = "EngineHub"
+        declare(Serves(listOf("com.sk89q", "org.enginehub")))
+    }
+
+/** ViaVersion repository for ViaVersion API artifacts. */
+fun RepositoryHandler.mavenViaVersion() =
+    maven("https://repo.viaversion.com/") {
+        name = "ViaVersion"
+        declare(Serves(listOf("com.viaversion")))
+    }
+
+/** Local Maven repository filtered to DiscordSRV Ascension (`com.discordsrv`), which has no public Maven repository yet. */
+fun RepositoryHandler.mavenDiscordSrv() =
+    mavenLocal {
+        it.name = "discordsrv-local"
+        it.content { content -> LOCAL_GROUPS.forEach(content::includeGroupAndSubgroups) }
     }
 
 /** GitHub Packages repository for [owner]/[repo], authenticated via `GITHUB_USER` and `GITHUB_TOKEN`. */

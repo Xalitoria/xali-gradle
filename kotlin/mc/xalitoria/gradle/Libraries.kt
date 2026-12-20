@@ -7,6 +7,7 @@ import org.gradle.api.artifacts.ExternalModuleDependency
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.artifacts.repositories.MavenArtifactRepository
 import org.gradle.api.artifacts.result.ResolvedDependencyResult
+import org.gradle.api.attributes.Attribute
 import org.gradle.api.provider.Provider
 import java.io.File
 import java.security.MessageDigest
@@ -62,12 +63,11 @@ internal fun libraries(bundle: Bundle): Libraries? {
     val configuration = project.configurations.detachedConfiguration(*declared.map { it.copy() }.toTypedArray())
     runtime.attributes.keySet().forEach { key ->
         @Suppress("UNCHECKED_CAST")
-        configuration.attributes.attribute(key as org.gradle.api.attributes.Attribute<Any>, runtime.attributes.getAttribute(key)!!)
+        configuration.attributes.attribute(key as Attribute<Any>, runtime.attributes.getAttribute(key)!!)
     }
 
     val artifacts = configuration.incoming.artifacts.resolvedArtifacts
     val declaredRepositories = repositories(project, centralProxy)
-    val offline = project.gradle.startParameter.isOffline
     val needsResolvedHashes = Kind.VELOCITY in bundle.kinds
     val coordinates = artifacts.map { set ->
         set.mapNotNull { artifact ->
@@ -89,14 +89,9 @@ internal fun libraries(bundle: Bundle): Libraries? {
     }
     return Libraries(
         repositories = coordinates.map { coords ->
-            usedRepositories(
-                declaredRepositories.urls,
-                coords,
-                serves = { repository, group, version ->
-                    declaredRepositories.serves[repository]?.accepts(group, version) ?: true
-                },
-                offline = offline,
-            )
+            filterRepositories(declaredRepositories.urls, coords) { repository, group, version ->
+                declaredRepositories.serves[repository]?.accepts(group, version) ?: true
+            }
         },
         direct = configuration.incoming.resolutionResult.rootComponent.map { root ->
             root.dependencies.asSequence().filterIsInstance<ResolvedDependencyResult>()
@@ -113,9 +108,26 @@ internal fun libraries(bundle: Bundle): Libraries? {
 }
 
 /**
+ * Selects the repositories of [declared] whose content filter ([serves]) accepts at least one module of [coordinates]
+ * (`group:name:version`, with any trailing suffix ignored), preserving declaration order.
+ */
+internal fun filterRepositories(
+    declared: Map<String, String>,
+    coordinates: List<String>,
+    serves: (repository: String, group: String, version: String) -> Boolean = { _, _, _ -> true },
+): Map<String, String> {
+    if (declared.isEmpty() || coordinates.isEmpty()) return emptyMap()
+    val modules = coordinates.map { it.split(":").take(3) }.filter { it.size == 3 }.distinct()
+    val needed = modules.flatMap { (group, _, version) ->
+        declared.keys.filter { serves(it, group, version) }
+    }.toSet()
+    return declared.filterKeys { it in needed }
+}
+
+/**
  * Every Maven repository with a web address that [project], its parents and the projects below it declare, in that
  * order and without repeats. Local ones are no use to a server, and Central is swapped for a mirror if asked. Only the
- * ones that serve a library of the loader are written, see [usedRepositories].
+ * ones whose content filter matches a library of the loader are written, see [filterRepositories].
  */
 private fun repositories(project: Project, centralProxy: Boolean): DeclaredRepositories {
     val owners = generateSequence(project) { it.parent }.toList() + project.allprojects
