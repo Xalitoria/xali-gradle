@@ -17,12 +17,7 @@ dependencyResolutionManagement {
         mavenCentral()
         gradlePluginPortal()
     }
-    // The platform versions the loaders are compiled against are the main build's.
-    versionCatalogs {
-        create("libs") {
-            from(files("libs.versions.toml"))
-        }
-    }
+    // Gradle loads `gradle/libs.versions.toml` automatically as the `libs` catalog.
 }
 
 rootProject.name = "xali-gradle"

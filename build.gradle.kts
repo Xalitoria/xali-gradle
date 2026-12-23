@@ -61,7 +61,7 @@ gradlePlugin {
 // The version catalog every Xali repository reads, published next to the plugin: `libs` in the workspace is the file itself.
 catalog {
     versionCatalog {
-        from(files("libs.versions.toml"))
+        from(files("gradle/libs.versions.toml"))
     }
 }
 

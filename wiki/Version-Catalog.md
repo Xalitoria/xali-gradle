@@ -2,7 +2,7 @@
 
 A Gradle **version catalog** stores every library name and version in one shared file. Instead of typing long `"group:artifact:version"` strings everywhere, build scripts just write `libs.folia.api`.
 
-`xali-gradle` maintains [`libs.versions.toml`](https://github.com/Xalitoria/xali-gradle/blob/main/libs.versions.toml) and publishes it as **`mc.xalitoria:xali-catalog`**.
+`xali-gradle` maintains [`gradle/libs.versions.toml`](https://github.com/Xalitoria/xali-gradle/blob/main/gradle/libs.versions.toml) and publishes it as **`mc.xalitoria:xali-catalog`**.
 
 ## Consuming the Catalog
 
@@ -115,7 +115,7 @@ Published to `https://maven.xali.host/releases` and pinned in `libs.versions.tom
 
 ## Releasing a New Catalog Version
 
-1. Set the new `version` in [`build.gradle.kts`](https://github.com/Xalitoria/xali-gradle/blob/main/build.gradle.kts) and update `minecraft = { id = "mc.xalitoria.minecraft", version = "<version>" }` in [`libs.versions.toml`](https://github.com/Xalitoria/xali-gradle/blob/main/libs.versions.toml) to match.
+1. Set the new `version` in [`build.gradle.kts`](https://github.com/Xalitoria/xali-gradle/blob/main/build.gradle.kts) and update `minecraft = { id = "mc.xalitoria.minecraft", version = "<version>" }` in [`gradle/libs.versions.toml`](https://github.com/Xalitoria/xali-gradle/blob/main/gradle/libs.versions.toml) to match.
 
 2. Check that the version is not already published (`xali-gradle` does not run `checkNotPublished` on itself):
 

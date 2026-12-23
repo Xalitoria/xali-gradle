@@ -4,7 +4,7 @@
 
 - **`mc.xalitoria.conventions`** — sets up flat `kotlin/`/`java/`/`resources/` folders, Java 25 and Kotlin compiler flags, filtered Maven repositories, clean jar names, and safe Maven publishing.
 - **`mc.xalitoria.minecraft`** — writes `paper-plugin.yml` and `velocity-plugin.json` from Kotlin code, generates tiny runtime loaders (`PaperLoader` and `VelocityLoader`) so servers auto-download `api(...)` libraries, and adds local test server tasks.
-- **`mc.xalitoria:xali-catalog`** — publishes [`libs.versions.toml`](https://github.com/Xalitoria/xali-gradle/blob/main/libs.versions.toml) as a Gradle **version catalog** (`libs.*`) so every project shares the exact same library versions.
+- **`mc.xalitoria:xali-catalog`** — publishes [`gradle/libs.versions.toml`](https://github.com/Xalitoria/xali-gradle/blob/main/gradle/libs.versions.toml) as a Gradle **version catalog** (`libs.*`) so every project shares the exact same library versions.
 
 > [!NOTE]
 > `xali-gradle` is built for Paper, Folia, and Velocity. Everything uses Kotlin DSL, so you do not need Groovy or the old `plugin-yml` plugin.
@@ -142,7 +142,7 @@ A brand-new Paper plugin needs five files total: four Gradle files (`gradle/grad
 
 - [README](https://github.com/Xalitoria/xali-gradle/blob/main/README.md) — architecture overview and source file map.
 - [`build.gradle.kts`](https://github.com/Xalitoria/xali-gradle/blob/main/build.gradle.kts) — plugin declarations and catalog publishing setup.
-- [`libs.versions.toml`](https://github.com/Xalitoria/xali-gradle/blob/main/libs.versions.toml) — complete dependency and plugin version list.
+- [`gradle/libs.versions.toml`](https://github.com/Xalitoria/xali-gradle/blob/main/gradle/libs.versions.toml) — complete dependency and plugin version list.
 
 ## External Resources
 
