@@ -1,8 +1,9 @@
-# Raises the pins of libs.versions.toml, one pull request per family of libraries that has to move together. Dependabot reads
-# the repositories of this build (Maven Central, the plugin portal and PaperMC), so a library that only another repository
-# serves (JitPack, CodeMC, HelpChat) is raised by hand. Not raised on purpose: the Xali libraries (raise a pin only after the
-# release is on maven.xali.host, see the root README), `minecraft` and `folia` (the stable Paper line, see README.md) and
-# `kotlin` (kotlin.version of every repository has to change with it, `scripts/xali verify` checks).
+# Raises the pins of gradle/libs.versions.toml, one pull request per family of libraries that has to move together.
+# Dependabot reads the repositories of this build (Maven Central, the plugin portal and PaperMC), so libraries hosted only
+# on third-party Minecraft repositories (JitPack, CodeMC, HelpChat, EssentialsX, OpenCollab, EngineHub, Nexo, ViaVersion,
+# BG-Software) or built locally (DiscordSRV) are ignored here and raised by hand. Also ignored on purpose: Xali artifacts
+# (raise a pin only after publishing to maven.xali.host), `minecraft` and `folia` (the stable Paper line), and `kotlin`
+# (kotlin.version of every repository has to change with it, checked by `scripts/xali verify`).
 version: 2
 updates:
   - package-ecosystem: gradle
@@ -10,12 +11,26 @@ updates:
     schedule:
       interval: weekly
     ignore:
-      - dependency-name: "com.xalitoria:*"
+      - dependency-name: "com.xalitoria.*"
       - dependency-name: "net.xalitoria.*"
+      - dependency-name: "mc.xalitoria.*"
       - dependency-name: "io.papermc.paper:paper-api"
       - dependency-name: "dev.folia:folia-api"
       - dependency-name: "org.jetbrains.kotlin:*"
       - dependency-name: "org.jetbrains.kotlin.*"
+      - dependency-name: "com.discordsrv:*"
+      - dependency-name: "com.github.*"
+      - dependency-name: "com.bgsoftware:*"
+      - dependency-name: "com.nexomc:*"
+      - dependency-name: "com.sk89q.worldguard:*"
+      - dependency-name: "com.viaversion:*"
+      - dependency-name: "de.tr7zw:*"
+      - dependency-name: "me.clip:*"
+      - dependency-name: "me.filoghost.holographicdisplays:*"
+      - dependency-name: "net.essentialsx:*"
+      - dependency-name: "net.milkbowl.vault:*"
+      - dependency-name: "net.skinsrestorer:*"
+      - dependency-name: "org.geysermc.*"
     groups:
       kotlinx:
         patterns: ["org.jetbrains.kotlinx:*"]
