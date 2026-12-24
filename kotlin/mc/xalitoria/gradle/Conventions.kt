@@ -149,6 +149,45 @@ class Conventions : Plugin<Project> {
                 }
             }
         }
+        klotGuardrails(project)
+    }
+
+    /**
+     * Attaches the local `../kotllm` (`klot`) K2 guardrail compiler plugin inside workspace builds only (so standalone
+     * repository builds without a sibling `kotllm` checkout stay unaffected). Disable with `-Pxali.klot=false`; opt
+     * into strict `!!` rejection with `-Pxali.klot.strict=true`.
+     */
+    private fun klotGuardrails(project: Project) {
+        if ((project.findProperty("xali.klot") as? String)?.equals("false", ignoreCase = true) == true) return
+        if (!project.pluginManager.hasPlugin("org.jetbrains.kotlin.jvm")) return
+        val hasSources = project.projectDir.resolve("kotlin").isDirectory || project.projectDir.resolve("test").isDirectory
+        if (!hasSources) return
+        val libsDir = project.rootProject.rootDir.parentFile?.resolve("kotllm/compiler-plugin/build/libs") ?: return
+        val pluginJar = libsDir.listFiles()
+            ?.filter { file ->
+                file.isFile &&
+                    file.name.startsWith("compiler-plugin-") &&
+                    file.name.endsWith(".jar") &&
+                    !file.name.endsWith("-sources.jar") &&
+                    !file.name.endsWith("-javadoc.jar")
+            }
+            ?.maxByOrNull { it.lastModified() }
+            ?: return
+        val strictNotNull = (project.findProperty("xali.klot.strict") as? String)?.equals("true", ignoreCase = true) == true
+        project.dependencies.add("kotlinCompilerPluginClasspath", project.files(pluginJar))
+        project.extensions.configure(KotlinJvmProjectExtension::class.java) { ext ->
+            ext.compilerOptions.freeCompilerArgs.addAll(
+                "-P", "plugin:com.xalitoria.klot.guardrails:enabled=true",
+                "-P", "plugin:com.xalitoria.klot.guardrails:forbidJvmApis=false",
+                "-P", "plugin:com.xalitoria.klot.guardrails:forbidGlobalScope=true",
+                "-P", "plugin:com.xalitoria.klot.guardrails:requireCancellationRethrow=true",
+                "-P", "plugin:com.xalitoria.klot.guardrails:forbidNotNullAssertion=$strictNotNull",
+                "-P", "plugin:com.xalitoria.klot.guardrails:warnWildcardImports=true",
+                "-P", "plugin:com.xalitoria.klot.guardrails:warnUnsortedImports=true",
+                "-P", "plugin:com.xalitoria.klot.guardrails:allowMixboxNonCommercial=false",
+                "-P", "plugin:com.xalitoria.klot.guardrails:testRoots=${project.projectDir.resolve("test").absolutePath}",
+            )
+        }
     }
 
     private fun kotlin(project: Project) {
