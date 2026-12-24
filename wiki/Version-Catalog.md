@@ -13,7 +13,7 @@ Declare `xali-catalog` once in your settings file (see [Installation](Installati
 dependencyResolutionManagement {
     versionCatalogs {
         create("libs") {
-            from("mc.xalitoria:xali-catalog:0.5.0")
+            from("mc.xalitoria:xali-catalog:0.6.0")
         }
     }
 }
@@ -59,7 +59,7 @@ dependencies {
 | `libs.plugins.kotlin.serialization` | `org.jetbrains.kotlin.plugin.serialization` | `2.5.0` |
 | `libs.plugins.kotlin.multiplatform` | `org.jetbrains.kotlin.multiplatform` | `2.5.0` |
 | `libs.plugins.ksp` | `com.google.devtools.ksp` | `2.3.15` |
-| `libs.plugins.minecraft` | `mc.xalitoria.minecraft` | `0.5.0` |
+| `libs.plugins.minecraft` | `mc.xalitoria.minecraft` | `0.6.0` |
 
 ### Kotlin, Serialization, HTTP, and Utilities
 
@@ -86,8 +86,8 @@ dependencies {
 
 - **Exposed (`1.6.1`)**: `exposed-core`, `exposed-dao`, `exposed-jdbc`, `exposed-kotlin-datetime`, `exposed-migration-jdbc`.
   - Bundle: **`libs.bundles.exposed`** includes all five entries.
-- **Connection pool and JDBC drivers**: `hikaricp` (`7.1.0`), `mariadb` (`4.0.0`), `mysql` (`26.10.0`), `sqlite` (`3.55.0.0`).
-  - Bundle: **`libs.bundles.database`** includes all four entries.
+- **Connection pool and JDBC drivers**: `hikaricp` (`7.1.0`), `mariadb` (`4.0.0`), `mysql` (`26.10.0`), `postgresql` (`42.7.15`), `sqlite` (`3.55.0.0`).
+  - Bundle: **`libs.bundles.database`** includes all five entries.
 
 ### Third-Party Minecraft Plugin APIs
 
@@ -102,7 +102,7 @@ Compile-time hooks for Minecraft plugins (add as `compileOnly(...)` alongside th
 
 Published to `https://maven.xali.host/releases` and pinned in `libs.versions.toml`:
 
-- **XaliUtil libraries**: `xali-util-color` (`0.4.0`), `xali-util-strings` (`0.1.0`), `xali-util-common` (`0.13.0`), `xali-util-paper` (`0.13.0`), `xali-util-velocity` (`0.13.0`), `xali-util-link` (`0.2.0`), `xali-util-database` (`0.2.6`), `xali-util-redis` (`0.1.3`).
+- **XaliUtil libraries**: `xali-util-color` (`0.4.0`), `xali-util-strings` (`0.2.0`), `xali-util-common` (`0.14.0`), `xali-util-paper` (`0.14.0`), `xali-util-velocity` (`0.14.0`), `xali-util-link` (`0.2.0`), `xali-util-database` (`0.3.0`), `xali-util-redis` (`0.1.3`).
 - **Xali plugin APIs**: `xali-anticheat-api` (`0.2.1`), `xali-auctions-api` (`0.3.2`), `xali-chat-api` (`1.9.1`), `xali-crates-api` (`0.10.2`), `xali-eco-api` (`0.5.2`), `xali-friends-api` (`0.8.1`), `xali-menu-api` (`0.15.1`), `xali-playtime-api` (`0.4.4`), `xali-redeem-api` (`0.7.3`), `xali-refer-api` (`0.7.4`), `xali-staff-api` (`0.3.4`), `xali-tags-api` (`0.2.5`).
 
 ## Exact Version Pin Rules

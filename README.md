@@ -5,7 +5,7 @@
 **AI assistance:** We use AI to help write code, tests, and docs. A human carefully reviews and tests everything before release.
 
 > [!WARNING]
-> **0.x.x — Early Development:** `xali-gradle` is on `0.5.0` and in active development. DSL options, Gradle tasks, and version catalog entries can change between minor updates without compatibility shims. Pin an exact version in standalone repos and check the release notes or commit log before updating.
+> **0.x.x — Early Development:** `xali-gradle` is on `0.6.0` and in active development. DSL options, Gradle tasks, and version catalog entries can change between minor updates without compatibility shims. Pin an exact version in standalone repos and check the release notes or commit log before updating.
 
 ## Documentation
 

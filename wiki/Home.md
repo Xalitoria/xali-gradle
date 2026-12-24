@@ -13,7 +13,7 @@
 
 | Component | Version | Notes |
 |---|---|---|
-| **xali-gradle / xali-catalog** | `0.5.0` | Published to `https://maven.xali.host/releases` under group `mc.xalitoria`. |
+| **xali-gradle / xali-catalog** | `0.6.0` | Published to `https://maven.xali.host/releases` under group `mc.xalitoria`. |
 | **Gradle** | `9.9.4` | Run through the project's Gradle wrapper (`./gradlew`). |
 | **Java** | `25` | Used for the Gradle daemon, plugin builds, and precompiled loaders (matches Paper 26 and Velocity 4). |
 | **Kotlin** | `2.5.0` | Pinned in `libs.versions.toml` and checked against `kotlin.version` in `gradle.properties`. |
@@ -54,7 +54,7 @@ A brand-new Paper plugin needs five files total: four Gradle files (`gradle/grad
        }
        resolutionStrategy {
            eachPlugin {
-               if (requested.id.id.startsWith("mc.xalitoria.")) useVersion("0.5.0")
+               if (requested.id.id.startsWith("mc.xalitoria.")) useVersion("0.6.0")
            }
        }
    }
@@ -68,7 +68,7 @@ A brand-new Paper plugin needs five files total: four Gradle files (`gradle/grad
        }
        versionCatalogs {
            create("libs") {
-               from("mc.xalitoria:xali-catalog:0.5.0")
+               from("mc.xalitoria:xali-catalog:0.6.0")
            }
        }
    }

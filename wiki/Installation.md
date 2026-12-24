@@ -68,7 +68,7 @@ my-plugin/
        }
        resolutionStrategy {
            eachPlugin {
-               if (requested.id.id.startsWith("mc.xalitoria.")) useVersion("0.5.0")
+               if (requested.id.id.startsWith("mc.xalitoria.")) useVersion("0.6.0")
            }
        }
    }
@@ -82,7 +82,7 @@ my-plugin/
        }
        versionCatalogs {
            create("libs") {
-               from("mc.xalitoria:xali-catalog:0.5.0")
+               from("mc.xalitoria:xali-catalog:0.6.0")
            }
        }
    }
